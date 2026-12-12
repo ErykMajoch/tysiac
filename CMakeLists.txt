@@ -15,6 +15,7 @@ endif()
 
 add_library(tysiac_core STATIC
     core/src/deal.cpp
+    core/src/hand.cpp
     core/src/version.cpp
 )
 target_include_directories(tysiac_core PUBLIC core/include)
@@ -33,8 +34,10 @@ include(Catch)
 enable_testing()
 
 add_executable(tysiac_tests
+    tests/action_test.cpp
     tests/card_test.cpp
     tests/deal_test.cpp
+    tests/hand_test.cpp
     tests/rng_test.cpp
     tests/version_test.cpp
 )

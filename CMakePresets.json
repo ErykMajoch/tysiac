@@ -35,25 +35,29 @@
             "name": "windows-debug",
             "configurePreset": "windows",
             "configuration": "Debug",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "timeout": 30 }
         },
         {
             "name": "windows-release",
             "configurePreset": "windows",
             "configuration": "Release",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "timeout": 30 }
         },
         {
             "name": "linux-debug",
             "configurePreset": "linux",
             "configuration": "Debug",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "timeout": 30 }
         },
         {
             "name": "linux-release",
             "configurePreset": "linux",
             "configuration": "Release",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "timeout": 30 }
         }
     ]
 }
