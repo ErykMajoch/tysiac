@@ -14,6 +14,7 @@ else()
 endif()
 
 add_library(tysiac_core STATIC
+    core/src/deal.cpp
     core/src/version.cpp
 )
 target_include_directories(tysiac_core PUBLIC core/include)
@@ -32,6 +33,9 @@ include(Catch)
 enable_testing()
 
 add_executable(tysiac_tests
+    tests/card_test.cpp
+    tests/deal_test.cpp
+    tests/rng_test.cpp
     tests/version_test.cpp
 )
 target_link_libraries(tysiac_tests PRIVATE tysiac_core Catch2::Catch2WithMain)
