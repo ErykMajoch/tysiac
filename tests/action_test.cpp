@@ -50,13 +50,17 @@ TEST_CASE("action indices stay where saved records and trained networks expect t
     CHECK(ACTION_COUNT == 118);
 }
 
-TEST_CASE("bids, raises and given cards read back as the values they were made from") {
+TEST_CASE("bids, raises, cards and meldunki read back as the values they were made from") {
     for (int value = 110; value <= 400; value += 10) {
         CHECK(bid_value(bid_action(value)) == value);
         CHECK(raise_value(raise_action(value)) == value);
     }
     for (int index = 0; index < DECK_SIZE; ++index) {
         CHECK(given_card(give_action(Card(index))) == Card(index));
+        CHECK(played_card(play_action(Card(index))) == Card(index));
+    }
+    for (int suit = 0; suit < SUITS; ++suit) {
+        CHECK(meldunek_suit(meldunek_action(static_cast<Suit>(suit))) == static_cast<Suit>(suit));
     }
 }
 

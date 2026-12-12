@@ -84,7 +84,102 @@ int next_recipient(const HandState& state) {
     return seat;
 }
 
+std::optional<Card> best_of_suit(const Sztych& sztych, Suit suit) {
+    std::optional<Card> best;
+    for (int i = 0; i < sztych.size; ++i) {
+        Card card = sztych.cards[i];
+        if (card.suit() == suit && (!best || card.rank() > best->rank())) {
+            best = card;
+        }
+    }
+    return best;
+}
+
+// The cards that beat the best one of their suit or all of them if none can
+CardSet must_beat(CardSet cards, std::optional<Card> best) {
+    if (!best) {
+        return cards;
+    }
+    CardSet higher;
+    for (Card card : cards) {
+        if (card.rank() > best->rank()) {
+            higher.insert(card);
+        }
+    }
+    return higher.empty() ? cards : higher;
+}
+
+CardSet playable(const HandState& state) {
+    CardSet hand = state.hands[state.to_act];
+    Suit led = state.sztych.cards[0].suit();
+    CardSet following = hand & CardSet::of_suit(led);
+    if (!following.empty()) {
+        return must_beat(following, best_of_suit(state.sztych, led));
+    }
+    if (state.trumf) {
+        CardSet trumfy = hand & CardSet::of_suit(*state.trumf);
+        if (!trumfy.empty()) {
+            return must_beat(trumfy, best_of_suit(state.sztych, *state.trumf));
+        }
+    }
+    return hand;
+}
+
+bool takes(std::optional<Suit> trumf, Card card, Card best) {
+    if (card.suit() == best.suit()) {
+        return card.rank() > best.rank();
+    }
+    return card.suit() == trumf;
+}
+
+// Decided by the trumf at the end of the sztych
+int sztych_winner(const HandState& state) {
+    const Sztych& sztych = state.sztych;
+    int best = 0;
+    for (int i = 1; i < sztych.size; ++i) {
+        if (takes(state.trumf, sztych.cards[i], sztych.cards[best])) {
+            best = i;
+        }
+    }
+    return (sztych.leader + best) % state.rules.players;
+}
+
+bool sits(const HandState& state, Card card) {
+    const Sztych& sztych = state.sztych;
+    return state.rules.siadanie && card.rank() == Rank::King && sztych.size > 0 &&
+           sztych.cards[sztych.size - 1] == Card(card.suit(), Rank::Queen);
+}
+
+void take_meldunek(HandState& state, Suit suit) {
+    state.trumf = suit;
+    state.meldunki[side_of(state.rules, state.to_act)] += meldunek_value(suit);
+}
+
+void play_card(HandState& state, Card card) {
+    Sztych& sztych = state.sztych;
+    state.hands[state.to_act].erase(card);
+    sztych.cards[sztych.size] = card;
+    ++sztych.size;
+    if (sztych.size < state.rules.players) {
+        state.to_act = next_seat(state, state.to_act);
+        return;
+    }
+    int winner = sztych_winner(state);
+    int side = side_of(state.rules, winner);
+    for (int i = 0; i < sztych.size; ++i) {
+        state.won[side].insert(sztych.cards[i]);
+    }
+    ++state.sztychy[side];
+    state.sztych = Sztych{.leader = winner};
+    state.to_act = winner;
+    if (state.hands[winner].empty()) {
+        state.stage = Stage::Finished;
+    }
+}
+
 } // namespace
+
+int side_of(const Rules& rules, int seat) { return rules.players == 4 ? seat % 2 : seat; }
 
 HandState start_hand(const Rules& rules, const HandContext& context, Rng rng) {
     Deal dealt = deal(rules, rng);
@@ -132,6 +227,20 @@ ActionSet legal_actions(const HandState& state) {
         }
         break;
     case Stage::Play:
+        if (state.sztych.size == 0) {
+            CardSet hand = state.hands[state.to_act];
+            for (Card card : hand) {
+                actions.insert(play_action(card));
+                if (card.rank() == Rank::Queen && hand.contains(Card(card.suit(), Rank::King))) {
+                    actions.insert(meldunek_action(card.suit()));
+                }
+            }
+        } else {
+            for (Card card : playable(state)) {
+                actions.insert(play_action(card));
+            }
+        }
+        break;
     case Stage::Finished:
         break;
     }
@@ -183,8 +292,21 @@ void apply(HandState& state, Action action) {
             state.contract = raise_value(action);
         }
         state.stage = Stage::Play;
+        state.sztych.leader = state.declarer;
         break;
     case Stage::Play:
+        if (action >= FIRST_MELDUNEK) {
+            Suit suit = meldunek_suit(action);
+            take_meldunek(state, suit);
+            play_card(state, Card(suit, Rank::Queen));
+        } else {
+            Card card = played_card(action);
+            if (sits(state, card)) {
+                take_meldunek(state, card.suit());
+            }
+            play_card(state, card);
+        }
+        break;
     case Stage::Finished:
         break;
     }

@@ -63,7 +63,17 @@ constexpr Card given_card(Action action) {
 
 constexpr Action play_action(Card card) { return FIRST_PLAY + card.index(); }
 
+constexpr Card played_card(Action action) {
+    assert(action >= FIRST_PLAY && action < FIRST_MELDUNEK);
+    return Card(action - FIRST_PLAY);
+}
+
 constexpr Action meldunek_action(Suit suit) { return FIRST_MELDUNEK + static_cast<int>(suit); }
+
+constexpr Suit meldunek_suit(Action action) {
+    assert(action >= FIRST_MELDUNEK && action < FIRST_RAISE);
+    return static_cast<Suit>(action - FIRST_MELDUNEK);
+}
 
 constexpr Action raise_action(int value) {
     assert(value > OPENING_BID && value <= MAX_BID && value % BID_STEP == 0);
