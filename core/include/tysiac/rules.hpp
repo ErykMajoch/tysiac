@@ -15,6 +15,8 @@ struct Rules {
     bool siadanie;
     DeclarerReward declarer_reward;
     bool under_21_redeal;
+
+    friend constexpr bool operator==(const Rules&, const Rules&) = default;
 };
 
 inline constexpr int MAX_PLAYERS = 4;

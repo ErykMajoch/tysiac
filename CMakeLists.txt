@@ -17,10 +17,27 @@ add_library(tysiac_core STATIC
     core/src/deal.cpp
     core/src/game.cpp
     core/src/hand.cpp
+    core/src/record.cpp
     core/src/version.cpp
 )
 target_include_directories(tysiac_core PUBLIC core/include)
 target_compile_options(tysiac_core PRIVATE ${TYSIAC_WARNINGS})
+
+FetchContent_Declare(json
+    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    SYSTEM
+)
+FetchContent_MakeAvailable(json)
+target_link_libraries(tysiac_core PRIVATE nlohmann_json::nlohmann_json)
+
+add_executable(tysiac-cli cli/main.cpp)
+target_link_libraries(tysiac-cli PRIVATE tysiac_core)
+target_compile_options(tysiac-cli PRIVATE ${TYSIAC_WARNINGS})
+
+add_executable(tysiac-bench bench/main.cpp)
+target_link_libraries(tysiac-bench PRIVATE tysiac_core)
+target_compile_options(tysiac-bench PRIVATE ${TYSIAC_WARNINGS})
 
 FetchContent_Declare(Catch2
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
@@ -39,10 +56,20 @@ add_executable(tysiac_tests
     tests/card_test.cpp
     tests/deal_test.cpp
     tests/game_test.cpp
+    tests/golden_test.cpp
     tests/hand_test.cpp
+    tests/record_test.cpp
     tests/rng_test.cpp
     tests/version_test.cpp
 )
 target_link_libraries(tysiac_tests PRIVATE tysiac_core Catch2::Catch2WithMain)
 target_compile_options(tysiac_tests PRIVATE ${TYSIAC_WARNINGS})
+target_compile_definitions(tysiac_tests PRIVATE
+    TYSIAC_RECORDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/records"
+)
 catch_discover_tests(tysiac_tests)
+
+add_executable(tysiac-fuzz tests/fuzz.cpp)
+target_link_libraries(tysiac-fuzz PRIVATE tysiac_core)
+target_compile_options(tysiac-fuzz PRIVATE ${TYSIAC_WARNINGS})
+add_test(NAME fuzz COMMAND tysiac-fuzz 1000)

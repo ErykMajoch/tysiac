@@ -3,6 +3,7 @@ find_program(CLANG_FORMAT clang-format REQUIRED)
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(GLOB_RECURSE sources
     "${root}/core/*.hpp" "${root}/core/*.cpp"
+    "${root}/cli/*.cpp" "${root}/bench/*.cpp"
     "${root}/tests/*.hpp" "${root}/tests/*.cpp"
 )
 

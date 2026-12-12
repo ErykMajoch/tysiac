@@ -72,6 +72,9 @@ HandState start_hand(const Rules& rules, const HandContext& context, const Deal&
 
 int current_player(const HandState& state);
 
+/// Who gets the declarer's next card
+int next_recipient(const HandState& state);
+
 ActionSet legal_actions(const HandState& state);
 
 void apply(HandState& state, Action action);

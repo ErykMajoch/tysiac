@@ -76,15 +76,6 @@ void next_bidder(HandState& state) {
     }
 }
 
-// The declarer itself once every other player has a card
-int next_recipient(const HandState& state) {
-    int seat = next_seat(state, state.declarer);
-    while (!state.received[seat].empty()) {
-        seat = next_seat(state, seat);
-    }
-    return seat;
-}
-
 std::optional<Card> best_of_suit(const Sztych& sztych, Suit suit) {
     std::optional<Card> best;
     for (int i = 0; i < sztych.size; ++i) {
@@ -213,6 +204,15 @@ HandState start_hand(const Rules& rules, const HandContext& context, const Deal&
 }
 
 int current_player(const HandState& state) { return state.to_act; }
+
+// The declarer itself once every other player has a card
+int next_recipient(const HandState& state) {
+    int seat = (state.declarer + 1) % state.rules.players;
+    while (!state.received[seat].empty()) {
+        seat = (seat + 1) % state.rules.players;
+    }
+    return seat;
+}
 
 ActionSet legal_actions(const HandState& state) {
     ActionSet actions;
