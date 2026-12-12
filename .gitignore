@@ -1,0 +1,14 @@
+/build/
+/out/
+/runs/
+/dist/
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
