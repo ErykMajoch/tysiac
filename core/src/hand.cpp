@@ -7,6 +7,7 @@ namespace tysiac {
 namespace {
 
 constexpr int REDEAL_LIMIT = 21;
+constexpr int BOMBKA_POINTS = 60;
 
 int next_seat(const HandState& state, int seat) { return (seat + 1) % state.rules.players; }
 
@@ -177,9 +178,28 @@ void play_card(HandState& state, Card card) {
     }
 }
 
+int card_points(CardSet cards) {
+    int total = 0;
+    for (Card card : cards) {
+        total += points(card.rank());
+    }
+    return total;
+}
+
+// Only the declarer may pass 880 and only to 1000 or more
+int capped_change(int score, int gain, bool declarer) {
+    int next = score + gain;
+    if (next > LOCK_SCORE && !(declarer && next >= WINNING_SCORE)) {
+        next = LOCK_SCORE;
+    }
+    return next - score;
+}
+
 } // namespace
 
 int side_of(const Rules& rules, int seat) { return rules.players == 4 ? seat % 2 : seat; }
+
+int sides(const Rules& rules) { return rules.players == 4 ? 2 : rules.players; }
 
 HandState start_hand(const Rules& rules, const HandContext& context, Rng rng) {
     Deal dealt = deal(rules, rng);
@@ -310,6 +330,31 @@ void apply(HandState& state, Action action) {
     case Stage::Finished:
         break;
     }
+}
+
+HandResult hand_result(const HandState& state) {
+    assert(state.stage == Stage::Finished);
+    HandResult result;
+    int declarer = side_of(state.rules, state.declarer);
+    for (int side = 0; side < sides(state.rules); ++side) {
+        bool declaring = side == declarer;
+        int gain = 0;
+        if (state.bombka) {
+            gain = declaring ? 0 : BOMBKA_POINTS;
+        } else {
+            result.card_points[side] = card_points(state.won[side]);
+            result.meldunki[side] = state.sztychy[side] > 0 ? state.meldunki[side] : 0;
+            int total = result.card_points[side] + result.meldunki[side];
+            gain = total;
+            if (declaring) {
+                result.made = total >= state.contract;
+                bool contract_only = state.rules.declarer_reward == DeclarerReward::Contract;
+                gain = !result.made ? -state.contract : contract_only ? state.contract : total;
+            }
+        }
+        result.change[side] = capped_change(state.context.scores[side], gain, declaring);
+    }
+    return result;
 }
 
 } // namespace tysiac

@@ -14,10 +14,15 @@ namespace tysiac {
 
 enum class Stage : std::uint8_t { Redeal, Licytacja, Bombka, Give, Raise, Play, Finished };
 
+/// No score may sit above this and below the winning score
+inline constexpr int LOCK_SCORE = 880;
+inline constexpr int WINNING_SCORE = 1000;
+
 /// What a hand needs from the game around it
 struct HandContext {
     int dealer = 0;
     std::array<int, MAX_PLAYERS> bombki_left{};
+    std::array<int, MAX_PLAYERS> scores{};
 };
 
 /// Cards in the order played, the first from the leader
@@ -48,8 +53,17 @@ struct HandState {
     std::array<int, MAX_PLAYERS> meldunki{};
 };
 
-/// Each player is a side in three-player; partners sit opposite in four-player
+struct HandResult {
+    std::array<int, MAX_PLAYERS> card_points{};
+    std::array<int, MAX_PLAYERS> meldunki{};
+    bool made = false; // False after a bombka
+    std::array<int, MAX_PLAYERS> change{};
+};
+
+/// Each player is a side in three-player, partners sit opposite in four-player
 int side_of(const Rules& rules, int seat);
+
+int sides(const Rules& rules);
 
 /// Deals with rng which the hand keeps for any redeal
 HandState start_hand(const Rules& rules, const HandContext& context, Rng rng);
@@ -61,5 +75,8 @@ int current_player(const HandState& state);
 ActionSet legal_actions(const HandState& state);
 
 void apply(HandState& state, Action action);
+
+/// Scored against the scores in the hand's context
+HandResult hand_result(const HandState& state);
 
 } // namespace tysiac

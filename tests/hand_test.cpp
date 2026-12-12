@@ -134,6 +134,33 @@ HandState first_sztych() {
     return state;
 }
 
+/// A finished hand where each side took the given card points, and one sztych if it took any
+/// card
+HandState finished(const Rules& rules, const HandContext& context, int declarer, int contract,
+                   std::array<int, MAX_PLAYERS> card_points) {
+    HandState state = start_hand(rules, context, Rng(1));
+    state.stage = Stage::Finished;
+    state.hands = {};
+    state.declarer = declarer;
+    state.contract = contract;
+    for (Card card : FULL_DECK) {
+        int side = side_of(rules, declarer);
+        if (points(card.rank()) > 0) {
+            side = 0;
+            while (card_points[side] == 0) {
+                ++side;
+                REQUIRE(side < sides(rules));
+            }
+            card_points[side] -= points(card.rank());
+        }
+        state.won[side].insert(card);
+    }
+    for (int side = 0; side < sides(rules); ++side) {
+        state.sztychy[side] = state.won[side].empty() ? 0 : 1;
+    }
+    return state;
+}
+
 Action nth(const ActionSet& set, std::uint32_t n) {
     auto it = set.begin();
     for (; n > 0; --n) {
@@ -852,4 +879,142 @@ TEST_CASE("a king on an opponent's queen does nothing in three-player") {
     CHECK(state.trumf == std::nullopt);
     CHECK(state.meldunki == std::array<int, MAX_PLAYERS>{});
     CHECK(state.sztychy[0] == 1);
+}
+
+TEST_CASE("a three-player declarer whose card and meldunek points reach the contract scores "
+          "exactly the contract") {
+    HandState state = finished(THREE_PLAYER, {}, 0, 120, {90, 20, 10});
+    state.meldunki[0] = 40;
+    HandResult result = hand_result(state);
+    CHECK(result.card_points[0] == 90);
+    CHECK(result.meldunki[0] == 40);
+    CHECK(result.made);
+    CHECK(result.change[0] == 120);
+}
+
+TEST_CASE("a declarer short of the contract loses the contract") {
+    HandState state = finished(THREE_PLAYER, {.scores = {50, 0, 0}}, 0, 120, {110, 10, 0});
+    HandResult result = hand_result(state);
+    CHECK(!result.made);
+    CHECK(result.change[0] == -120);
+}
+
+TEST_CASE("each three-player defender scores its own card and meldunek points") {
+    HandState state = finished(THREE_PLAYER, {}, 0, 100, {60, 40, 20});
+    state.meldunki = {0, 80, 60, 0};
+    CHECK(hand_result(state).change == std::array<int, MAX_PLAYERS>{-100, 120, 80, 0});
+}
+
+TEST_CASE("meldunek points count only for a side that took a sztych") {
+    HandState state = finished(THREE_PLAYER, {}, 0, 100, {100, 20, 0});
+    state.meldunki[2] = 60;
+    REQUIRE(state.sztychy[2] == 0);
+    CHECK(hand_result(state).meldunki[2] == 0);
+    CHECK(hand_result(state).change[2] == 0);
+
+    state.sztychy[2] = 1;
+    CHECK(hand_result(state).meldunki[2] == 60);
+    CHECK(hand_result(state).change[2] == 60);
+}
+
+TEST_CASE("a four-player pair that makes its contract scores its whole total and the other pair "
+          "its own points") {
+    HandState state = finished(FOUR_PLAYER_PAIRS, {}, 1, 100, {30, 90});
+    state.meldunki = {60, 40, 0, 0};
+    HandResult result = hand_result(state);
+    CHECK(result.made);
+    CHECK(result.change == std::array<int, MAX_PLAYERS>{90, 130, 0, 0});
+}
+
+TEST_CASE("siadanie scores nothing for a pair that takes no sztych in the hand") {
+    HandState state =
+        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, Queen)}),
+                                    cards({Card(Hearts, King)}), cards({Card(Hearts, Ace)})});
+    for (Card card :
+         {Card(Hearts, Nine), Card(Hearts, Queen), Card(Hearts, King), Card(Hearts, Ace)}) {
+        play(state, card);
+    }
+    REQUIRE(state.stage == Stage::Finished);
+    REQUIRE(state.meldunki[0] == 60);
+    CHECK(hand_result(state).meldunki[0] == 0);
+}
+
+TEST_CASE("a declarer's gain that would end between 880 and 1000 stops at 880") {
+    HandState state = finished(THREE_PLAYER, {.scores = {800, 0, 0}}, 0, 150, {120, 0, 0});
+    state.meldunki[0] = 40;
+    CHECK(hand_result(state).change[0] == 80);
+}
+
+TEST_CASE("a defender's gain stops at 880") {
+    HandState state = finished(THREE_PLAYER, {.scores = {0, 850, 0}}, 0, 100, {80, 40, 0});
+    CHECK(hand_result(state).change[1] == 30);
+}
+
+TEST_CASE("a defender on 870 who takes 130 stops at 880 and does not win") {
+    HandState state = finished(THREE_PLAYER, {.scores = {0, 870, 0}}, 0, 100, {80, 30, 10});
+    state.meldunki[1] = 100;
+    CHECK(hand_result(state).change[1] == 10);
+}
+
+TEST_CASE("a side on 880 scores nothing as a defender whatever it takes") {
+    HandState state = finished(THREE_PLAYER, {.scores = {0, 880, 0}}, 0, 100, {80, 40, 0});
+    state.meldunki[1] = 60;
+    HandResult result = hand_result(state);
+    REQUIRE(result.card_points[1] + result.meldunki[1] == 100);
+    CHECK(result.change[1] == 0);
+}
+
+TEST_CASE("a declarer who makes a contract that takes the side to 1000 passes 880") {
+    HandState on_880 = finished(THREE_PLAYER, {.scores = {880, 0, 0}}, 0, 120, {120, 0, 0});
+    CHECK(hand_result(on_880).change[0] == 120);
+
+    HandState on_870 = finished(THREE_PLAYER, {.scores = {870, 0, 0}}, 0, 130, {90, 30, 0});
+    on_870.meldunki[0] = 40;
+    CHECK(hand_result(on_870).change[0] == 130);
+}
+
+TEST_CASE("a three-player declarer on 880 who makes a contract of 110 stays on 880") {
+    HandState state = finished(THREE_PLAYER, {.scores = {880, 0, 0}}, 0, 110, {120, 0, 0});
+    HandResult result = hand_result(state);
+    CHECK(result.made);
+    CHECK(result.change[0] == 0);
+}
+
+TEST_CASE("a side on 880 that fails a contract of 120 drops to 760") {
+    HandState state = finished(THREE_PLAYER, {.scores = {880, 0, 0}}, 0, 120, {100, 20, 0});
+    CHECK(hand_result(state).change[0] == -120);
+}
+
+TEST_CASE("a four-player pair on 880 scores only as the declaring pair") {
+    HandState wins = finished(FOUR_PLAYER_PAIRS, {.scores = {880, 880}}, 2, 100, {100, 20});
+    wins.meldunki[0] = 40;
+    CHECK(hand_result(wins).change == std::array<int, MAX_PLAYERS>{140, 0, 0, 0});
+
+    HandState short_of_1000 = finished(FOUR_PLAYER_PAIRS, {.scores = {880, 0}}, 0, 100, {110, 10});
+    CHECK(hand_result(short_of_1000).change == std::array<int, MAX_PLAYERS>{0, 10, 0, 0});
+}
+
+TEST_CASE("after a bombka the declarer scores nothing and each opponent 60") {
+    HandState state =
+        declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {100, 200, 300}});
+    apply(state, BOMBKA);
+    HandResult result = hand_result(state);
+    CHECK(!result.made);
+    CHECK(result.card_points == std::array<int, MAX_PLAYERS>{});
+    CHECK(result.change == std::array<int, MAX_PLAYERS>{60, 0, 60, 0});
+}
+
+TEST_CASE("a bombka takes an opponent on 850 only to 880 and gives one on 880 nothing") {
+    HandState state =
+        declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {850, 0, 880}});
+    apply(state, BOMBKA);
+    CHECK(hand_result(state).change == std::array<int, MAX_PLAYERS>{30, 0, 0, 0});
+}
+
+TEST_CASE("a declarer on 880 may still declare a bombka") {
+    HandState state =
+        declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {0, 880, 0}});
+    REQUIRE(state.stage == Stage::Bombka);
+    apply(state, BOMBKA);
+    CHECK(hand_result(state).change == std::array<int, MAX_PLAYERS>{60, 0, 60, 0});
 }
