@@ -60,6 +60,27 @@ mkdir runs
 build/windows/Release/tysiac-match greedy random random 10000 1 runs/greedy_random_random.jsonl
 ```
 
+## Python
+
+The `tysiac` package runs the same engine from Python. You need [uv](https://docs.astral.sh/uv/) as well as the C++ tools above. `uv sync` builds the module into `.venv` and builds it again whenever the C++ changes.
+
+```sh
+uv sync
+uv run pytest
+
+# Format and lint
+uv run ruff format --check
+uv run ruff check
+```
+
+```python
+import tysiac
+
+greedy, random = tysiac.GreedyBot(), tysiac.RandomBot()
+played = tysiac.play_game([greedy, random, random], seed=1)
+print(played.game.context.scores, tysiac.to_json(played.record))
+```
+
 ## Checking the engine
 
 ```sh

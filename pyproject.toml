@@ -1,0 +1,37 @@
+[build-system]
+requires = ["scikit-build-core==1.2.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "tysiac"
+version = "0.1.0"
+description = "Bots that learn to play Tysiąc"
+requires-python = ">=3.14"
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.7"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+build-dir = "build/python/{wheel_tag}"
+wheel.packages = ["python/tysiac"]
+
+[tool.uv]
+# Rebuild the module whenever the C++ changes
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "CMakeLists.txt" },
+    { file = "core/**" },
+    { file = "bindings/**" },
+]
+
+[tool.ruff]
+line-length = 120
+src = ["python"]
+extend-exclude = ["build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]

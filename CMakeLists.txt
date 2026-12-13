@@ -34,6 +34,23 @@ FetchContent_Declare(json
 FetchContent_MakeAvailable(json)
 target_link_libraries(tysiac_core PRIVATE nlohmann_json::nlohmann_json)
 
+if(SKBUILD)
+    set_target_properties(tysiac_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    find_package(Python 3.14 COMPONENTS Interpreter Development.Module REQUIRED)
+    FetchContent_Declare(pybind11
+        GIT_REPOSITORY https://github.com/pybind/pybind11.git
+        GIT_TAG v3.1.0
+        GIT_SHALLOW TRUE
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(pybind11)
+    pybind11_add_module(_core bindings/module.cpp)
+    target_link_libraries(_core PRIVATE tysiac_core)
+    target_compile_options(_core PRIVATE ${TYSIAC_WARNINGS})
+    install(TARGETS _core DESTINATION tysiac)
+    return()
+endif()
+
 add_executable(tysiac-cli cli/main.cpp)
 target_link_libraries(tysiac-cli PRIVATE tysiac_core)
 target_compile_options(tysiac-cli PRIVATE ${TYSIAC_WARNINGS})
