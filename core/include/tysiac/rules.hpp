@@ -44,8 +44,6 @@ inline constexpr Rules FOUR_PLAYER_PAIRS{
 };
 
 static_assert(THREE_PLAYER.players * THREE_PLAYER.deal_size + THREE_PLAYER.kupka_size == DECK_SIZE);
-static_assert(FOUR_PLAYER_PAIRS.players * FOUR_PLAYER_PAIRS.deal_size +
-                  FOUR_PLAYER_PAIRS.kupka_size ==
-              DECK_SIZE);
+static_assert(FOUR_PLAYER_PAIRS.players * FOUR_PLAYER_PAIRS.deal_size + FOUR_PLAYER_PAIRS.kupka_size == DECK_SIZE);
 
 } // namespace tysiac

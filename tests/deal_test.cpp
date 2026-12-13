@@ -12,8 +12,8 @@ namespace {
 
 CardSet nines() {
     CardSet set;
-    for (int suit = 0; suit < SUITS; ++suit) {
-        set.insert(Card(static_cast<Suit>(suit), Rank::Nine));
+    for (Suit suit : ALL_SUITS) {
+        set.insert(Card(suit, Rank::Nine));
     }
     return set;
 }
@@ -74,10 +74,12 @@ TEST_CASE("every deal places each card exactly once") {
 }
 
 TEST_CASE("four nines dealt to one player call for a redeal") {
-    Deck deck = deck_with({{7, Card(Suit::Clubs, Rank::Nine)},
-                           {8, Card(Suit::Spades, Rank::Nine)},
-                           {9, Card(Suit::Hearts, Rank::Nine)},
-                           {10, Card(Suit::Diamonds, Rank::Nine)}});
+    Deck deck = deck_with(
+        {{7, Card(Suit::Clubs, Rank::Nine)},
+         {8, Card(Suit::Spades, Rank::Nine)},
+         {9, Card(Suit::Hearts, Rank::Nine)},
+         {10, Card(Suit::Diamonds, Rank::Nine)}}
+    );
     Deal deal = split_deck(THREE_PLAYER, deck);
     REQUIRE((deal.hands[1] & nines()) == nines());
     CHECK(four_nines_in_a_hand(THREE_PLAYER, deal));
@@ -87,10 +89,12 @@ TEST_CASE("four nines in the last seat's hand call for a redeal in either mode")
     for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
         int last = rules.players - 1;
         int first_card = last * rules.deal_size;
-        Deck deck = deck_with({{first_card, Card(Suit::Clubs, Rank::Nine)},
-                               {first_card + 1, Card(Suit::Spades, Rank::Nine)},
-                               {first_card + 2, Card(Suit::Hearts, Rank::Nine)},
-                               {first_card + 3, Card(Suit::Diamonds, Rank::Nine)}});
+        Deck deck = deck_with(
+            {{first_card, Card(Suit::Clubs, Rank::Nine)},
+             {first_card + 1, Card(Suit::Spades, Rank::Nine)},
+             {first_card + 2, Card(Suit::Hearts, Rank::Nine)},
+             {first_card + 3, Card(Suit::Diamonds, Rank::Nine)}}
+        );
         Deal deal = split_deck(rules, deck);
         REQUIRE((deal.hands[last] & nines()) == nines());
         CHECK(four_nines_in_a_hand(rules, deal));
@@ -98,10 +102,12 @@ TEST_CASE("four nines in the last seat's hand call for a redeal in either mode")
 }
 
 TEST_CASE("three nines in a hand and the fourth in the kupka do not call for a redeal") {
-    Deck deck = deck_with({{0, Card(Suit::Clubs, Rank::Nine)},
-                           {1, Card(Suit::Spades, Rank::Nine)},
-                           {2, Card(Suit::Hearts, Rank::Nine)},
-                           {23, Card(Suit::Diamonds, Rank::Nine)}});
+    Deck deck = deck_with(
+        {{0, Card(Suit::Clubs, Rank::Nine)},
+         {1, Card(Suit::Spades, Rank::Nine)},
+         {2, Card(Suit::Hearts, Rank::Nine)},
+         {23, Card(Suit::Diamonds, Rank::Nine)}}
+    );
     Deal deal = split_deck(THREE_PLAYER, deck);
     REQUIRE((deal.hands[0] & nines()).size() == 3);
     REQUIRE(deal.kupka.contains(Card(Suit::Diamonds, Rank::Nine)));

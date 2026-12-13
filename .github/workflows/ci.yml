@@ -15,12 +15,14 @@ jobs:
         include:
           - os: windows-latest
             preset: windows
-          - os: ubuntu-latest
+          # Pinned so CI builds with GCC 14, the oldest GCC with <print>; the image defaults to GCC 13
+          - os: ubuntu-24.04
             preset: linux
+            compiler: -DCMAKE_CXX_COMPILER=g++-14
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - run: cmake --preset ${{ matrix.preset }} ${{ matrix.compiler }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
       - run: cmake --build --preset ${{ matrix.preset }}-debug
       - run: ctest --preset ${{ matrix.preset }}-debug
       - run: cmake --build --preset ${{ matrix.preset }}-release

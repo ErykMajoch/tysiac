@@ -2,7 +2,10 @@
 
 #include <bit>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <utility>
 
 #include "tysiac/card.hpp"
 
@@ -68,7 +71,7 @@ constexpr Card played_card(Action action) {
     return Card(action - FIRST_PLAY);
 }
 
-constexpr Action meldunek_action(Suit suit) { return FIRST_MELDUNEK + static_cast<int>(suit); }
+constexpr Action meldunek_action(Suit suit) { return FIRST_MELDUNEK + std::to_underlying(suit); }
 
 constexpr Suit meldunek_suit(Action action) {
     assert(action >= FIRST_MELDUNEK && action < FIRST_RAISE);
@@ -90,10 +93,13 @@ class ActionSet {
   public:
     class Iterator {
       public:
+        using iterator_concept = std::forward_iterator_tag;
+        using value_type = Action;
+        using difference_type = std::ptrdiff_t;
+
+        constexpr Iterator() = default;
         constexpr Iterator(std::uint64_t low, std::uint64_t high) : low_(low), high_(high) {}
-        constexpr Action operator*() const {
-            return low_ != 0 ? std::countr_zero(low_) : 64 + std::countr_zero(high_);
-        }
+        constexpr Action operator*() const { return low_ != 0 ? std::countr_zero(low_) : 64 + std::countr_zero(high_); }
         constexpr Iterator& operator++() {
             if (low_ != 0) {
                 low_ &= low_ - 1;
@@ -102,11 +108,16 @@ class ActionSet {
             }
             return *this;
         }
+        constexpr Iterator operator++(int) {
+            Iterator old = *this;
+            ++*this;
+            return old;
+        }
         constexpr bool operator==(const Iterator&) const = default;
 
       private:
-        std::uint64_t low_;
-        std::uint64_t high_;
+        std::uint64_t low_ = 0;
+        std::uint64_t high_ = 0;
     };
 
     constexpr int size() const { return std::popcount(low_) + std::popcount(high_); }
@@ -129,6 +140,12 @@ class ActionSet {
     constexpr Iterator begin() const { return Iterator(low_, high_); }
     constexpr Iterator end() const { return Iterator(0, 0); }
 
+    /// The nth action in index order, counting from 0
+    constexpr Action nth(int n) const {
+        assert(n >= 0 && n < size());
+        return *std::ranges::next(begin(), n);
+    }
+
     friend constexpr bool operator==(ActionSet, ActionSet) = default;
 
   private:
@@ -137,5 +154,6 @@ class ActionSet {
 };
 
 static_assert(ACTION_COUNT <= 128);
+static_assert(std::forward_iterator<ActionSet::Iterator>);
 
 } // namespace tysiac

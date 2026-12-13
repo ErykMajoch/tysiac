@@ -31,10 +31,9 @@ ActionSet actions(std::initializer_list<Action> list) {
     return set;
 }
 
-/// The given cards in the given seats and the kupka, with the rest of the deck filling the
-/// hands from seat 0 and then the kupka in index order
-Deal rigged(const Rules& rules, std::initializer_list<std::pair<int, CardSet>> hands,
-            CardSet kupka = {}) {
+/// The given cards in the given seats and the kupka, with the rest of the deck filling the hands from seat 0 and then
+/// the kupka in index order
+Deal rigged(const Rules& rules, std::initializer_list<std::pair<int, CardSet>> hands, CardSet kupka = {}) {
     Deal deal;
     deal.kupka = kupka;
     CardSet rest = FULL_DECK - kupka;
@@ -56,8 +55,10 @@ Deal rigged(const Rules& rules, std::initializer_list<std::pair<int, CardSet>> h
     return deal;
 }
 
-HandState start_rigged(const Rules& rules, const HandContext& context,
-                       std::initializer_list<std::pair<int, CardSet>> hands, CardSet kupka = {}) {
+HandState start_rigged(
+    const Rules& rules, const HandContext& context, std::initializer_list<std::pair<int, CardSet>> hands,
+    CardSet kupka = {}
+) {
     return start_hand(rules, context, rigged(rules, hands, kupka), Rng(1));
 }
 
@@ -118,12 +119,13 @@ HandState in_play(const Rules& rules, std::initializer_list<CardSet> hands, int 
 
 void play(HandState& state, Card card) { apply(state, play_action(card)); }
 
-/// A three-player hand declared by seat 1 at the first lead. Seat 1 gave the nine and jack of
-/// clubs away and holds the king and queen of hearts.
+/// A three-player hand declared by seat 1 at the first lead. Seat 1 gave the nine and jack of clubs away and holds the
+/// king and queen of hearts.
 HandState first_sztych() {
-    CardSet hand =
-        cards({Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Clubs, Ten),
-               Card(Spades, Ace), Card(Spades, Ten), Card(Diamonds, Nine)});
+    CardSet hand = cards(
+        {Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Clubs, Ten), Card(Spades, Ace),
+         Card(Spades, Ten), Card(Diamonds, Nine)}
+    );
     CardSet kupka = cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Clubs, Jack)});
     HandState state = start_rigged(THREE_PLAYER, {.dealer = 0}, {{1, hand}}, kupka);
     decline_redeals(state);
@@ -134,10 +136,10 @@ HandState first_sztych() {
     return state;
 }
 
-/// A finished hand where each side took the given card points, and one sztych if it took any
-/// card
-HandState finished(const Rules& rules, const HandContext& context, int declarer, int contract,
-                   std::array<int, MAX_PLAYERS> card_points) {
+/// A finished hand where each side took the given card points, and one sztych if it took any card
+HandState finished(
+    const Rules& rules, const HandContext& context, int declarer, int contract, std::array<int, MAX_PLAYERS> card_points
+) {
     HandState state = start_hand(rules, context, Rng(1));
     state.stage = Stage::Finished;
     state.hands = {};
@@ -161,20 +163,13 @@ HandState finished(const Rules& rules, const HandContext& context, int declarer,
     return state;
 }
 
-Action nth(const ActionSet& set, std::uint32_t n) {
-    auto it = set.begin();
-    for (; n > 0; --n) {
-        ++it;
-    }
-    return *it;
-}
-
 } // namespace
 
 TEST_CASE("a player whose dealt cards are worth 20 is offered a redeal") {
-    CardSet hand =
-        cards({Card(Clubs, Ten), Card(Clubs, King), Card(Spades, King), Card(Clubs, Jack),
-               Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine)});
+    CardSet hand = cards(
+        {Card(Clubs, Ten), Card(Clubs, King), Card(Spades, King), Card(Clubs, Jack), Card(Clubs, Nine),
+         Card(Spades, Nine), Card(Hearts, Nine)}
+    );
     REQUIRE(redeal_total(hand) == 20);
     HandState state = start_rigged(THREE_PLAYER, {.dealer = 0}, {{1, hand}});
     CHECK(state.stage == Stage::Redeal);
@@ -183,22 +178,24 @@ TEST_CASE("a player whose dealt cards are worth 20 is offered a redeal") {
 }
 
 TEST_CASE("a player whose dealt cards are worth 21 is not offered a redeal") {
-    CardSet hand =
-        cards({Card(Clubs, Ten), Card(Clubs, King), Card(Clubs, Queen), Card(Clubs, Jack),
-               Card(Spades, Jack), Card(Clubs, Nine), Card(Spades, Nine)});
+    CardSet hand = cards(
+        {Card(Clubs, Ten), Card(Clubs, King), Card(Clubs, Queen), Card(Clubs, Jack), Card(Spades, Jack),
+         Card(Clubs, Nine), Card(Spades, Nine)}
+    );
     REQUIRE(redeal_total(hand) == 21);
     HandState state = start_rigged(THREE_PLAYER, {.dealer = 0}, {{1, hand}});
     CHECK(state.stage == Stage::Licytacja);
 }
 
-TEST_CASE("a refused redeal is offered to the next poor hand from the dealer's left, then "
-          "bidding starts") {
-    CardSet poor =
-        cards({Card(Clubs, King), Card(Spades, King), Card(Clubs, Jack), Card(Spades, Jack),
-               Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine)});
-    CardSet dealers =
-        cards({Card(Clubs, Queen), Card(Spades, Queen), Card(Hearts, Queen), Card(Hearts, Jack),
-               Card(Diamonds, Jack), Card(Diamonds, Nine), Card(Hearts, King)});
+TEST_CASE("a refused redeal is offered to the next poor hand from the dealer's left, then bidding starts") {
+    CardSet poor = cards(
+        {Card(Clubs, King), Card(Spades, King), Card(Clubs, Jack), Card(Spades, Jack), Card(Clubs, Nine),
+         Card(Spades, Nine), Card(Hearts, Nine)}
+    );
+    CardSet dealers = cards(
+        {Card(Clubs, Queen), Card(Spades, Queen), Card(Hearts, Queen), Card(Hearts, Jack), Card(Diamonds, Jack),
+         Card(Diamonds, Nine), Card(Hearts, King)}
+    );
     HandState state = start_rigged(THREE_PLAYER, {.dealer = 1}, {{2, poor}, {1, dealers}});
     REQUIRE(redeal_total(state.hands[0]) >= 21);
 
@@ -213,13 +210,13 @@ TEST_CASE("a refused redeal is offered to the next poor hand from the dealer's l
 }
 
 TEST_CASE("taking a redeal deals again for the same dealer and runs the offers again") {
-    CardSet hand =
-        cards({Card(Clubs, Ten), Card(Clubs, King), Card(Spades, King), Card(Clubs, Jack),
-               Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine)});
+    CardSet hand = cards(
+        {Card(Clubs, Ten), Card(Clubs, King), Card(Spades, King), Card(Clubs, Jack), Card(Clubs, Nine),
+         Card(Spades, Nine), Card(Hearts, Nine)}
+    );
     int offered_again = 0;
     for (std::uint64_t seed = 0; seed < 100; ++seed) {
-        HandState state =
-            start_hand(THREE_PLAYER, {.dealer = 2}, rigged(THREE_PLAYER, {{0, hand}}), Rng(seed));
+        HandState state = start_hand(THREE_PLAYER, {.dealer = 2}, rigged(THREE_PLAYER, {{0, hand}}), Rng(seed));
         REQUIRE(current_player(state) == 0);
         apply(state, REDEAL);
 
@@ -236,8 +233,8 @@ TEST_CASE("taking a redeal deals again for the same dealer and runs the offers a
 }
 
 TEST_CASE("a four-player hand offers no redeal") {
-    CardSet hand = cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine),
-                          Card(Clubs, Jack), Card(Spades, Jack)});
+    CardSet hand =
+        cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine), Card(Clubs, Jack), Card(Spades, Jack)});
     HandState state = start_rigged(FOUR_PLAYER_PAIRS, {.dealer = 0}, {{1, hand}});
     CHECK(state.stage == Stage::Licytacja);
 }
@@ -316,18 +313,20 @@ TEST_CASE("the declarer takes the kupka into hand") {
 }
 
 TEST_CASE("in three-player a bid above 120 needs a king and queen of one suit in hand") {
-    CardSet split =
-        cards({Card(Hearts, King), Card(Diamonds, Queen), Card(Clubs, Ace), Card(Spades, Ace),
-               Card(Hearts, Ace), Card(Diamonds, Ace), Card(Clubs, Ten)});
+    CardSet split = cards(
+        {Card(Hearts, King), Card(Diamonds, Queen), Card(Clubs, Ace), Card(Spades, Ace), Card(Hearts, Ace),
+         Card(Diamonds, Ace), Card(Clubs, Ten)}
+    );
     HandState without = start_rigged(THREE_PLAYER, {.dealer = 0}, {{2, split}});
     decline_redeals(without);
     REQUIRE(current_player(without) == 2);
     CHECK(legal_actions(without).contains(bid_action(120)));
     CHECK(!legal_actions(without).contains(bid_action(130)));
 
-    CardSet with =
-        cards({Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Spades, Ace),
-               Card(Hearts, Ace), Card(Diamonds, Ace), Card(Clubs, Ten)});
+    CardSet with = cards(
+        {Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Spades, Ace), Card(Hearts, Ace),
+         Card(Diamonds, Ace), Card(Clubs, Ten)}
+    );
     HandState state = start_rigged(THREE_PLAYER, {.dealer = 0}, {{2, with}});
     decline_redeals(state);
     REQUIRE(current_player(state) == 2);
@@ -336,8 +335,8 @@ TEST_CASE("in three-player a bid above 120 needs a king and queen of one suit in
 }
 
 TEST_CASE("in four-player a bid above 120 needs no king and queen") {
-    CardSet hand = cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Jack),
-                          Card(Diamonds, Jack), Card(Clubs, Ace)});
+    CardSet hand =
+        cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Jack), Card(Diamonds, Jack), Card(Clubs, Ace)});
     HandState state = start_rigged(FOUR_PLAYER_PAIRS, {.dealer = 0}, {{2, hand}});
     REQUIRE(current_player(state) == 2);
     CHECK(legal_actions(state).contains(bid_action(130)));
@@ -444,9 +443,10 @@ TEST_CASE("after giving, the declarer may keep the contract or raise it in tens 
 
 TEST_CASE("in three-player a raise above 120 needs a king and queen in hand after giving") {
     SECTION("the queen given away") {
-        CardSet hand =
-            cards({Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Spades, Ace),
-                   Card(Hearts, Ace), Card(Diamonds, Ace), Card(Clubs, Ten)});
+        CardSet hand = cards(
+            {Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Spades, Ace), Card(Hearts, Ace),
+             Card(Diamonds, Ace), Card(Clubs, Ten)}
+        );
         CardSet kupka = cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine)});
         HandState state = start_rigged(THREE_PLAYER, {.dealer = 0}, {{1, hand}}, kupka);
         decline_redeals(state);
@@ -458,9 +458,10 @@ TEST_CASE("in three-player a raise above 120 needs a king and queen in hand afte
         CHECK(!legal_actions(state).contains(raise_action(130)));
     }
     SECTION("the queen found in the kupka") {
-        CardSet hand =
-            cards({Card(Spades, King), Card(Clubs, Ace), Card(Spades, Ace), Card(Hearts, Ace),
-                   Card(Diamonds, Ace), Card(Clubs, Ten), Card(Spades, Ten)});
+        CardSet hand = cards(
+            {Card(Spades, King), Card(Clubs, Ace), Card(Spades, Ace), Card(Hearts, Ace), Card(Diamonds, Ace),
+             Card(Clubs, Ten), Card(Spades, Ten)}
+        );
         CardSet kupka = cards({Card(Spades, Queen), Card(Clubs, Nine), Card(Spades, Nine)});
         HandState state = start_rigged(THREE_PLAYER, {.dealer = 0}, {{1, hand}}, kupka);
         decline_redeals(state);
@@ -473,10 +474,9 @@ TEST_CASE("in three-player a raise above 120 needs a king and queen in hand afte
 }
 
 TEST_CASE("in four-player a raise above 120 needs no king and queen") {
-    CardSet hand = cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine),
-                          Card(Clubs, Jack), Card(Spades, Jack)});
-    CardSet kupka =
-        cards({Card(Hearts, Jack), Card(Diamonds, Jack), Card(Clubs, Ace), Card(Spades, Ace)});
+    CardSet hand =
+        cards({Card(Clubs, Nine), Card(Spades, Nine), Card(Hearts, Nine), Card(Clubs, Jack), Card(Spades, Jack)});
+    CardSet kupka = cards({Card(Hearts, Jack), Card(Diamonds, Jack), Card(Clubs, Ace), Card(Spades, Ace)});
     HandState state = start_rigged(FOUR_PLAYER_PAIRS, {.dealer = 0}, {{1, hand}}, kupka);
     everyone_passes(state);
     give_lowest_cards(state);
@@ -492,13 +492,13 @@ TEST_CASE("random legal actions always finish a hand with every card played exac
             Rng chooser(seed, 1);
             HandContext context{.dealer = static_cast<int>(seed % rules.players)};
             for (int& left : context.bombki_left) {
-                left = static_cast<int>(chooser.below(4));
+                left = chooser.below(4);
             }
             HandState state = start_hand(rules, context, Rng(seed));
             while (state.stage != Stage::Finished) {
                 ActionSet legal = legal_actions(state);
                 REQUIRE(!legal.empty());
-                apply(state, nth(legal, chooser.below(static_cast<std::uint32_t>(legal.size()))));
+                apply(state, legal.nth(chooser.below(legal.size())));
             }
 
             if (state.bombka) {
@@ -528,35 +528,37 @@ TEST_CASE("random legal actions always finish a hand with every card played exac
 }
 
 TEST_CASE("a player holding the led suit must play it") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Hearts, Nine)}),
-                               cards({Card(Hearts, Queen), Card(Hearts, Jack), Card(Clubs, Ace)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, Queen), Card(Hearts, Jack), Card(Clubs, Ace)})}
+    );
     play(state, Card(Hearts, Nine));
     CHECK(legal_actions(state) == plays({Card(Hearts, Queen), Card(Hearts, Jack)}));
 }
 
 TEST_CASE("a player following suit must beat the best card of the led suit if able") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, King)}),
-                               cards({Card(Hearts, Ace), Card(Hearts, Jack), Card(Clubs, Nine)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, King)}),
+                       cards({Card(Hearts, Ace), Card(Hearts, Jack), Card(Clubs, Nine)})}
+    );
     play(state, Card(Hearts, Nine));
     play(state, Card(Hearts, King));
     CHECK(legal_actions(state) == plays({Card(Hearts, Ace)}));
 }
 
 TEST_CASE("a player who must beat may choose any card that beats") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, King)}),
-                               cards({Card(Hearts, Ten), Card(Hearts, Ace), Card(Hearts, Jack)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, King)}),
+                       cards({Card(Hearts, Ten), Card(Hearts, Ace), Card(Hearts, Jack)})}
+    );
     play(state, Card(Hearts, Nine));
     play(state, Card(Hearts, King));
     CHECK(legal_actions(state) == plays({Card(Hearts, Ten), Card(Hearts, Ace)}));
 }
 
 TEST_CASE("a player who cannot beat the led suit may play any card of it") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Hearts, Ace)}),
-                               cards({Card(Hearts, King), Card(Hearts, Nine), Card(Clubs, Ace)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Ace)}), cards({Card(Hearts, King), Card(Hearts, Nine), Card(Clubs, Ace)})}
+    );
     play(state, Card(Hearts, Ace));
     CHECK(legal_actions(state) == plays({Card(Hearts, King), Card(Hearts, Nine)}));
 }
@@ -564,7 +566,8 @@ TEST_CASE("a player who cannot beat the led suit may play any card of it") {
 TEST_CASE("a player who can follow must still beat the led suit after the sztych is trumped") {
     HandState state = in_play(
         THREE_PLAYER, {cards({Card(Hearts, Jack)}), cards({Card(Clubs, Nine), Card(Spades, Ace)}),
-                       cards({Card(Hearts, Queen), Card(Hearts, Nine), Card(Clubs, Ace)})});
+                       cards({Card(Hearts, Queen), Card(Hearts, Nine), Card(Clubs, Ace)})}
+    );
     state.trumf = Clubs;
     play(state, Card(Hearts, Jack));
     play(state, Card(Clubs, Nine));
@@ -574,7 +577,8 @@ TEST_CASE("a player who can follow must still beat the led suit after the sztych
 TEST_CASE("a player who cannot follow must beat a trumf already in the sztych if able") {
     HandState state = in_play(
         THREE_PLAYER, {cards({Card(Clubs, Ace)}), cards({Card(Spades, Queen)}),
-                       cards({Card(Spades, King), Card(Spades, Nine), Card(Diamonds, Ace)})});
+                       cards({Card(Spades, King), Card(Spades, Nine), Card(Diamonds, Ace)})}
+    );
     state.trumf = Spades;
     play(state, Card(Clubs, Ace));
     play(state, Card(Spades, Queen));
@@ -582,65 +586,66 @@ TEST_CASE("a player who cannot follow must beat a trumf already in the sztych if
 }
 
 TEST_CASE("a player who cannot follow or beat the trumf in the sztych must play a lower trumf") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Clubs, Ace)}), cards({Card(Spades, Queen)}),
-                               cards({Card(Spades, Nine), Card(Diamonds, Ace)})});
+    HandState state = in_play(
+        THREE_PLAYER,
+        {cards({Card(Clubs, Ace)}), cards({Card(Spades, Queen)}), cards({Card(Spades, Nine), Card(Diamonds, Ace)})}
+    );
     state.trumf = Spades;
     play(state, Card(Clubs, Ace));
     play(state, Card(Spades, Queen));
     CHECK(legal_actions(state) == plays({Card(Spades, Nine)}));
 }
 
-TEST_CASE("a player who cannot follow may play any trumf and nothing else when none is in the "
-          "sztych") {
+TEST_CASE("a player who cannot follow may play any trumf and nothing else when none is in the sztych") {
     HandState state = in_play(
-        THREE_PLAYER, {cards({Card(Clubs, Ace)}),
-                       cards({Card(Spades, Nine), Card(Spades, King), Card(Diamonds, Ace)})});
+        THREE_PLAYER, {cards({Card(Clubs, Ace)}), cards({Card(Spades, Nine), Card(Spades, King), Card(Diamonds, Ace)})}
+    );
     state.trumf = Spades;
     play(state, Card(Clubs, Ace));
     CHECK(legal_actions(state) == plays({Card(Spades, Nine), Card(Spades, King)}));
 }
 
 TEST_CASE("a player with neither the led suit nor a trumf may play any card") {
-    HandState state = in_play(THREE_PLAYER, {cards({Card(Clubs, Ace)}),
-                                             cards({Card(Hearts, Ace), Card(Diamonds, Nine)})});
+    HandState state =
+        in_play(THREE_PLAYER, {cards({Card(Clubs, Ace)}), cards({Card(Hearts, Ace), Card(Diamonds, Nine)})});
     state.trumf = Spades;
     play(state, Card(Clubs, Ace));
     CHECK(legal_actions(state) == plays({Card(Hearts, Ace), Card(Diamonds, Nine)}));
 }
 
 TEST_CASE("before the first meldunek a player who cannot follow may play any card") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Clubs, Ace)}),
-                               cards({Card(Spades, King), Card(Spades, Nine), Card(Hearts, Ace)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Clubs, Ace)}), cards({Card(Spades, King), Card(Spades, Nine), Card(Hearts, Ace)})}
+    );
     REQUIRE(state.trumf == std::nullopt);
     play(state, Card(Clubs, Ace));
-    CHECK(legal_actions(state) ==
-          plays({Card(Spades, King), Card(Spades, Nine), Card(Hearts, Ace)}));
+    CHECK(legal_actions(state) == plays({Card(Spades, King), Card(Spades, Nine), Card(Hearts, Ace)}));
 }
 
 TEST_CASE("following a trumf lead is following suit") {
-    HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Hearts, Jack)}),
-                               cards({Card(Hearts, Queen), Card(Hearts, Nine), Card(Clubs, Ace)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Jack)}), cards({Card(Hearts, Queen), Card(Hearts, Nine), Card(Clubs, Ace)})}
+    );
     state.trumf = Hearts;
     play(state, Card(Hearts, Jack));
     CHECK(legal_actions(state) == plays({Card(Hearts, Queen)}));
 }
 
 TEST_CASE("a player must beat their partner's winning card if able") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, King)}), cards({Card(Hearts, Nine)}),
-                                    cards({Card(Hearts, Ace), Card(Hearts, Jack)})});
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS,
+        {cards({Card(Hearts, King)}), cards({Card(Hearts, Nine)}), cards({Card(Hearts, Ace), Card(Hearts, Jack)})}
+    );
     play(state, Card(Hearts, King));
     play(state, Card(Hearts, Nine));
     CHECK(legal_actions(state) == plays({Card(Hearts, Ace)}));
 }
 
 TEST_CASE("without a trumf in the sztych the best card of the led suit takes it and leads next") {
-    HandState state = in_play(THREE_PLAYER, {cards({Card(Hearts, King), Card(Clubs, Nine)}),
-                                             cards({Card(Hearts, Ten), Card(Spades, Nine)}),
-                                             cards({Card(Clubs, Ace), Card(Diamonds, Nine)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, King), Card(Clubs, Nine)}), cards({Card(Hearts, Ten), Card(Spades, Nine)}),
+                       cards({Card(Clubs, Ace), Card(Diamonds, Nine)})}
+    );
     play(state, Card(Hearts, King));
     play(state, Card(Hearts, Ten));
     play(state, Card(Clubs, Ace));
@@ -652,9 +657,10 @@ TEST_CASE("without a trumf in the sztych the best card of the led suit takes it 
 }
 
 TEST_CASE("the highest trumf in the sztych takes it") {
-    HandState state = in_play(THREE_PLAYER, {cards({Card(Hearts, Ace), Card(Clubs, Nine)}),
-                                             cards({Card(Spades, Nine), Card(Clubs, Jack)}),
-                                             cards({Card(Spades, Queen), Card(Clubs, Queen)})});
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Ace), Card(Clubs, Nine)}), cards({Card(Spades, Nine), Card(Clubs, Jack)}),
+                       cards({Card(Spades, Queen), Card(Clubs, Queen)})}
+    );
     state.trumf = Spades;
     play(state, Card(Hearts, Ace));
     play(state, Card(Spades, Nine));
@@ -663,14 +669,13 @@ TEST_CASE("the highest trumf in the sztych takes it") {
     CHECK(state.sztychy == std::array<int, MAX_PLAYERS>{0, 0, 1, 0});
 }
 
-TEST_CASE("a sztych taken by either partner counts for the pair and the hand ends when the cards "
-          "run out") {
-    HandState state = in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Nine), Card(Clubs, Ace)}),
-                                                  cards({Card(Hearts, Jack), Card(Clubs, King)}),
-                                                  cards({Card(Hearts, Ace), Card(Clubs, Nine)}),
-                                                  cards({Card(Hearts, Queen), Card(Clubs, Jack)})});
-    for (Card card :
-         {Card(Hearts, Nine), Card(Hearts, Jack), Card(Hearts, Ace), Card(Hearts, Queen)}) {
+TEST_CASE("a sztych taken by either partner counts for the pair and the hand ends when the cards run out") {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS,
+        {cards({Card(Hearts, Nine), Card(Clubs, Ace)}), cards({Card(Hearts, Jack), Card(Clubs, King)}),
+         cards({Card(Hearts, Ace), Card(Clubs, Nine)}), cards({Card(Hearts, Queen), Card(Clubs, Jack)})}
+    );
+    for (Card card : {Card(Hearts, Nine), Card(Hearts, Jack), Card(Hearts, Ace), Card(Hearts, Queen)}) {
         play(state, card);
     }
     CHECK(current_player(state) == 2);
@@ -687,9 +692,10 @@ TEST_CASE("a sztych taken by either partner counts for the pair and the hand end
 TEST_CASE("the declarer leads the first sztych and may lead a queen with or without declaring") {
     HandState state = first_sztych();
     CHECK(current_player(state) == 1);
-    ActionSet expected =
-        plays({Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Clubs, Ten),
-               Card(Spades, Ace), Card(Spades, Ten), Card(Diamonds, Nine), Card(Spades, Nine)});
+    ActionSet expected = plays(
+        {Card(Hearts, King), Card(Hearts, Queen), Card(Clubs, Ace), Card(Clubs, Ten), Card(Spades, Ace),
+         Card(Spades, Ten), Card(Diamonds, Nine), Card(Spades, Nine)}
+    );
     expected.insert(meldunek_action(Hearts));
     CHECK(legal_actions(state) == expected);
 }
@@ -712,11 +718,10 @@ TEST_CASE("a leader holding a queen without its king is offered no meldunek") {
 
 TEST_CASE("only the player leading a sztych may declare a meldunek") {
     HandState state = in_play(
-        THREE_PLAYER, {cards({Card(Clubs, Nine)}),
-                       cards({Card(Spades, King), Card(Spades, Queen), Card(Hearts, Ace)})});
+        THREE_PLAYER, {cards({Card(Clubs, Nine)}), cards({Card(Spades, King), Card(Spades, Queen), Card(Hearts, Ace)})}
+    );
     play(state, Card(Clubs, Nine));
-    CHECK(legal_actions(state) ==
-          plays({Card(Spades, King), Card(Spades, Queen), Card(Hearts, Ace)}));
+    CHECK(legal_actions(state) == plays({Card(Spades, King), Card(Spades, Queen), Card(Hearts, Ace)}));
 }
 
 TEST_CASE("leading the king never declares a meldunek") {
@@ -726,11 +731,11 @@ TEST_CASE("leading the king never declares a meldunek") {
     CHECK(state.meldunki == std::array<int, MAX_PLAYERS>{});
 }
 
-TEST_CASE("declaring a meldunek leads the queen, makes its suit trumf for that sztych and the old "
-          "trumf plain") {
-    HandState state = in_play(THREE_PLAYER, {cards({Card(Hearts, Queen), Card(Hearts, King)}),
-                                             cards({Card(Clubs, Ace), Card(Diamonds, Nine)}),
-                                             cards({Card(Spades, Nine), Card(Spades, Jack)})});
+TEST_CASE("declaring a meldunek leads the queen, makes its suit trumf for that sztych and the old trumf plain") {
+    HandState state = in_play(
+        THREE_PLAYER, {cards({Card(Hearts, Queen), Card(Hearts, King)}),
+                       cards({Card(Clubs, Ace), Card(Diamonds, Nine)}), cards({Card(Spades, Nine), Card(Spades, Jack)})}
+    );
     state.trumf = Clubs;
     apply(state, meldunek_action(Hearts));
     CHECK(state.sztych.cards[0] == Card(Hearts, Queen));
@@ -744,8 +749,10 @@ TEST_CASE("declaring a meldunek leads the queen, makes its suit trumf for that s
 }
 
 TEST_CASE("leading the queen without declaring keeps the trumf and scores nothing") {
-    HandState state = in_play(THREE_PLAYER, {cards({Card(Hearts, Queen), Card(Hearts, King)}),
-                                             cards({Card(Clubs, Ace), Card(Diamonds, Nine)})});
+    HandState state = in_play(
+        THREE_PLAYER,
+        {cards({Card(Hearts, Queen), Card(Hearts, King)}), cards({Card(Clubs, Ace), Card(Diamonds, Nine)})}
+    );
     state.trumf = Clubs;
     play(state, Card(Hearts, Queen));
     CHECK(state.trumf == Clubs);
@@ -754,12 +761,13 @@ TEST_CASE("leading the queen without declaring keeps the trumf and scores nothin
 }
 
 TEST_CASE("a meldunek is recorded for the side that declared it, with or without a sztych") {
-    HandState state =
-        in_play(THREE_PLAYER,
-                {cards({Card(Hearts, Ace), Card(Clubs, Queen), Card(Clubs, King)}),
-                 cards({Card(Hearts, Queen), Card(Hearts, King), Card(Spades, Nine)}),
-                 cards({Card(Hearts, Nine), Card(Clubs, Jack), Card(Diamonds, Nine)})},
-                1);
+    HandState state = in_play(
+        THREE_PLAYER,
+        {cards({Card(Hearts, Ace), Card(Clubs, Queen), Card(Clubs, King)}),
+         cards({Card(Hearts, Queen), Card(Hearts, King), Card(Spades, Nine)}),
+         cards({Card(Hearts, Nine), Card(Clubs, Jack), Card(Diamonds, Nine)})},
+        1
+    );
     apply(state, meldunek_action(Hearts));
     play(state, Card(Hearts, Nine));
     play(state, Card(Hearts, Ace));
@@ -774,8 +782,8 @@ TEST_CASE("a meldunek is recorded for the side that declared it, with or without
 }
 
 TEST_CASE("a king played straight on an opponent's queen scores its meldunek for the pair") {
-    HandState state = in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Queen)}),
-                                                  cards({Card(Hearts, King), Card(Spades, Nine)})});
+    HandState state =
+        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Queen)}), cards({Card(Hearts, King), Card(Spades, Nine)})});
     play(state, Card(Hearts, Queen));
     play(state, Card(Hearts, King));
     CHECK(state.trumf == Hearts);
@@ -783,8 +791,8 @@ TEST_CASE("a king played straight on an opponent's queen scores its meldunek for
 }
 
 TEST_CASE("a king does not sit on a queen of another suit") {
-    HandState state = in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Queen)}),
-                                                  cards({Card(Spades, King), Card(Clubs, Nine)})});
+    HandState state =
+        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Queen)}), cards({Card(Spades, King), Card(Clubs, Nine)})});
     play(state, Card(Hearts, Queen));
     play(state, Card(Spades, King));
     CHECK(state.trumf == std::nullopt);
@@ -792,11 +800,11 @@ TEST_CASE("a king does not sit on a queen of another suit") {
 }
 
 TEST_CASE("a king does not sit on a queen when other cards came between them") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Queen)}), cards({Card(Hearts, Nine)}),
-                                    cards({Card(Hearts, Jack)}), cards({Card(Hearts, King)})});
-    for (Card card :
-         {Card(Hearts, Queen), Card(Hearts, Nine), Card(Hearts, Jack), Card(Hearts, King)}) {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Queen)}), cards({Card(Hearts, Nine)}), cards({Card(Hearts, Jack)}),
+                            cards({Card(Hearts, King)})}
+    );
+    for (Card card : {Card(Hearts, Queen), Card(Hearts, Nine), Card(Hearts, Jack), Card(Hearts, King)}) {
         play(state, card);
     }
     CHECK(state.trumf == std::nullopt);
@@ -804,11 +812,11 @@ TEST_CASE("a king does not sit on a queen when other cards came between them") {
 }
 
 TEST_CASE("siadanie works on a queen that was not led and scores without taking the sztych") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, Queen)}),
-                                    cards({Card(Hearts, King)}), cards({Card(Hearts, Ace)})});
-    for (Card card :
-         {Card(Hearts, Nine), Card(Hearts, Queen), Card(Hearts, King), Card(Hearts, Ace)}) {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)}),
+                            cards({Card(Hearts, Ace)})}
+    );
+    for (Card card : {Card(Hearts, Nine), Card(Hearts, Queen), Card(Hearts, King), Card(Hearts, Ace)}) {
         play(state, card);
     }
     CHECK(state.meldunki == std::array<int, MAX_PLAYERS>{60, 0, 0, 0});
@@ -817,11 +825,11 @@ TEST_CASE("siadanie works on a queen that was not led and scores without taking 
 }
 
 TEST_CASE("siadanie makes the suit trumf at once and changes who takes the sztych") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Spades, Ace)}), cards({Card(Spades, Nine)}),
-                                    cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)})});
-    for (Card card :
-         {Card(Spades, Ace), Card(Spades, Nine), Card(Hearts, Queen), Card(Hearts, King)}) {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS, {cards({Card(Spades, Ace)}), cards({Card(Spades, Nine)}), cards({Card(Hearts, Queen)}),
+                            cards({Card(Hearts, King)})}
+    );
+    for (Card card : {Card(Spades, Ace), Card(Spades, Nine), Card(Hearts, Queen), Card(Hearts, King)}) {
         play(state, card);
     }
     CHECK(state.trumf == Hearts);
@@ -832,9 +840,9 @@ TEST_CASE("siadanie makes the suit trumf at once and changes who takes the sztyc
 
 TEST_CASE("after siadanie a player who cannot follow must beat the new trumf if able") {
     HandState state = in_play(
-        FOUR_PLAYER_PAIRS,
-        {cards({Card(Spades, Ace)}), cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)}),
-         cards({Card(Hearts, Ace), Card(Hearts, Nine), Card(Diamonds, Nine)})});
+        FOUR_PLAYER_PAIRS, {cards({Card(Spades, Ace)}), cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)}),
+                            cards({Card(Hearts, Ace), Card(Hearts, Nine), Card(Diamonds, Nine)})}
+    );
     play(state, Card(Spades, Ace));
     play(state, Card(Hearts, Queen));
     play(state, Card(Hearts, King));
@@ -842,11 +850,11 @@ TEST_CASE("after siadanie a player who cannot follow must beat the new trumf if 
 }
 
 TEST_CASE("cards of the siadanie suit played earlier in the sztych count as trumf too") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Spades, Nine)}), cards({Card(Hearts, Ace)}),
-                                    cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)})});
-    for (Card card :
-         {Card(Spades, Nine), Card(Hearts, Ace), Card(Hearts, Queen), Card(Hearts, King)}) {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS, {cards({Card(Spades, Nine)}), cards({Card(Hearts, Ace)}), cards({Card(Hearts, Queen)}),
+                            cards({Card(Hearts, King)})}
+    );
+    for (Card card : {Card(Spades, Nine), Card(Hearts, Ace), Card(Hearts, Queen), Card(Hearts, King)}) {
         play(state, card);
     }
     CHECK(state.trumf == Hearts);
@@ -854,13 +862,12 @@ TEST_CASE("cards of the siadanie suit played earlier in the sztych count as trum
 }
 
 TEST_CASE("a king leading a new sztych does not sit on the queen that ended the last one") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Spades, Ace), Card(Hearts, King)}),
-                                    cards({Card(Spades, Nine), Card(Clubs, Nine)}),
-                                    cards({Card(Spades, Jack), Card(Clubs, Jack)}),
-                                    cards({Card(Hearts, Queen), Card(Diamonds, Nine)})});
-    for (Card card :
-         {Card(Spades, Ace), Card(Spades, Nine), Card(Spades, Jack), Card(Hearts, Queen)}) {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS,
+        {cards({Card(Spades, Ace), Card(Hearts, King)}), cards({Card(Spades, Nine), Card(Clubs, Nine)}),
+         cards({Card(Spades, Jack), Card(Clubs, Jack)}), cards({Card(Hearts, Queen), Card(Diamonds, Nine)})}
+    );
+    for (Card card : {Card(Spades, Ace), Card(Spades, Nine), Card(Spades, Jack), Card(Hearts, Queen)}) {
         play(state, card);
     }
     REQUIRE(current_player(state) == 0);
@@ -871,8 +878,7 @@ TEST_CASE("a king leading a new sztych does not sit on the queen that ended the 
 
 TEST_CASE("a king on an opponent's queen does nothing in three-player") {
     HandState state =
-        in_play(THREE_PLAYER, {cards({Card(Spades, Ace)}), cards({Card(Hearts, Queen)}),
-                               cards({Card(Hearts, King)})});
+        in_play(THREE_PLAYER, {cards({Card(Spades, Ace)}), cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)})});
     for (Card card : {Card(Spades, Ace), Card(Hearts, Queen), Card(Hearts, King)}) {
         play(state, card);
     }
@@ -881,8 +887,7 @@ TEST_CASE("a king on an opponent's queen does nothing in three-player") {
     CHECK(state.sztychy[0] == 1);
 }
 
-TEST_CASE("a three-player declarer whose card and meldunek points reach the contract scores "
-          "exactly the contract") {
+TEST_CASE("a three-player declarer whose card and meldunek points reach the contract scores exactly the contract") {
     HandState state = finished(THREE_PLAYER, {}, 0, 120, {90, 20, 10});
     state.meldunki[0] = 40;
     HandResult result = hand_result(state);
@@ -917,8 +922,7 @@ TEST_CASE("meldunek points count only for a side that took a sztych") {
     CHECK(hand_result(state).change[2] == 60);
 }
 
-TEST_CASE("a four-player pair that makes its contract scores its whole total and the other pair "
-          "its own points") {
+TEST_CASE("a four-player pair that makes its contract scores its whole total and the other pair its own points") {
     HandState state = finished(FOUR_PLAYER_PAIRS, {}, 1, 100, {30, 90});
     state.meldunki = {60, 40, 0, 0};
     HandResult result = hand_result(state);
@@ -927,11 +931,11 @@ TEST_CASE("a four-player pair that makes its contract scores its whole total and
 }
 
 TEST_CASE("siadanie scores nothing for a pair that takes no sztych in the hand") {
-    HandState state =
-        in_play(FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, Queen)}),
-                                    cards({Card(Hearts, King)}), cards({Card(Hearts, Ace)})});
-    for (Card card :
-         {Card(Hearts, Nine), Card(Hearts, Queen), Card(Hearts, King), Card(Hearts, Ace)}) {
+    HandState state = in_play(
+        FOUR_PLAYER_PAIRS, {cards({Card(Hearts, Nine)}), cards({Card(Hearts, Queen)}), cards({Card(Hearts, King)}),
+                            cards({Card(Hearts, Ace)})}
+    );
+    for (Card card : {Card(Hearts, Nine), Card(Hearts, Queen), Card(Hearts, King), Card(Hearts, Ace)}) {
         play(state, card);
     }
     REQUIRE(state.stage == Stage::Finished);
@@ -995,8 +999,7 @@ TEST_CASE("a four-player pair on 880 scores only as the declaring pair") {
 }
 
 TEST_CASE("after a bombka the declarer scores nothing and each opponent 60") {
-    HandState state =
-        declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {100, 200, 300}});
+    HandState state = declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {100, 200, 300}});
     apply(state, BOMBKA);
     HandResult result = hand_result(state);
     CHECK(!result.made);
@@ -1005,15 +1008,13 @@ TEST_CASE("after a bombka the declarer scores nothing and each opponent 60") {
 }
 
 TEST_CASE("a bombka takes an opponent on 850 only to 880 and gives one on 880 nothing") {
-    HandState state =
-        declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {850, 0, 880}});
+    HandState state = declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {850, 0, 880}});
     apply(state, BOMBKA);
     CHECK(hand_result(state).change == std::array<int, MAX_PLAYERS>{30, 0, 0, 0});
 }
 
 TEST_CASE("a declarer on 880 may still declare a bombka") {
-    HandState state =
-        declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {0, 880, 0}});
+    HandState state = declared(THREE_PLAYER, {.dealer = 0, .bombki_left = {3, 3, 3}, .scores = {0, 880, 0}});
     REQUIRE(state.stage == Stage::Bombka);
     apply(state, BOMBKA);
     CHECK(hand_result(state).change == std::array<int, MAX_PLAYERS>{60, 0, 60, 0});

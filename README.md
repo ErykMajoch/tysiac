@@ -6,7 +6,7 @@ Work in progress. The rules are in [docs/rules.md](docs/rules.md).
 
 ## Building
 
-You need CMake 3.25 or newer (4.2 or newer with Visual Studio 2026) and a C++20 compiler.
+You need CMake 3.25 or newer (4.2 or newer with Visual Studio 2026) and a C++23 compiler.
 
 ```sh
 # Windows
@@ -45,7 +45,7 @@ On Linux the programs are in `build/linux/Release`.
 ## Checking the engine
 
 ```sh
-# Plays random games and hands in both rule sets and checks that cards, points and scores stay consistent
+# Plays random games and hands in both rule sets and checks that cards
 build/windows/Release/tysiac-fuzz 1000000
 
 # Random-play hands per second

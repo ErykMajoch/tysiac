@@ -1,6 +1,5 @@
 #include "tysiac/deal.hpp"
 
-#include <cstdint>
 #include <utility>
 
 namespace tysiac {
@@ -14,7 +13,7 @@ Deck ordered_deck() {
 }
 
 void shuffle(Deck& deck, Rng& rng) {
-    for (std::uint32_t i = DECK_SIZE - 1; i > 0; --i) {
+    for (int i = DECK_SIZE - 1; i > 0; --i) {
         std::swap(deck[i], deck[rng.below(i + 1)]);
     }
 }
@@ -35,8 +34,8 @@ Deal split_deck(const Rules& rules, const Deck& deck) {
 
 bool four_nines_in_a_hand(const Rules& rules, const Deal& deal) {
     CardSet nines;
-    for (int suit = 0; suit < SUITS; ++suit) {
-        nines.insert(Card(static_cast<Suit>(suit), Rank::Nine));
+    for (Suit suit : ALL_SUITS) {
+        nines.insert(Card(suit, Rank::Nine));
     }
     for (int seat = 0; seat < rules.players; ++seat) {
         if ((deal.hands[seat] & nines) == nines) {

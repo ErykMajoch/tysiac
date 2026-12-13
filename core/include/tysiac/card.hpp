@@ -1,8 +1,12 @@
 #pragma once
 
+#include <array>
 #include <bit>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <utility>
 
 namespace tysiac {
 
@@ -15,14 +19,16 @@ inline constexpr int SUITS = 4;
 inline constexpr int RANKS = 6;
 inline constexpr int DECK_SIZE = SUITS * RANKS;
 
+inline constexpr std::array ALL_SUITS{Suit::Clubs, Suit::Spades, Suit::Hearts, Suit::Diamonds};
+static_assert(ALL_SUITS.size() == SUITS);
+
 class Card {
   public:
     constexpr Card() = default;
     constexpr explicit Card(int index) : index_(static_cast<std::uint8_t>(index)) {
         assert(index >= 0 && index < DECK_SIZE);
     }
-    constexpr Card(Suit suit, Rank rank)
-        : Card(static_cast<int>(suit) * RANKS + static_cast<int>(rank)) {}
+    constexpr Card(Suit suit, Rank rank) : Card(std::to_underlying(suit) * RANKS + std::to_underlying(rank)) {}
 
     constexpr int index() const { return index_; }
     constexpr Suit suit() const { return static_cast<Suit>(index_ / RANKS); }
@@ -39,23 +45,33 @@ class CardSet {
   public:
     class Iterator {
       public:
+        using iterator_concept = std::forward_iterator_tag;
+        using value_type = Card;
+        using difference_type = std::ptrdiff_t;
+
+        constexpr Iterator() = default;
         constexpr explicit Iterator(std::uint32_t bits) : bits_(bits) {}
         constexpr Card operator*() const { return Card(std::countr_zero(bits_)); }
         constexpr Iterator& operator++() {
             bits_ &= bits_ - 1;
             return *this;
         }
+        constexpr Iterator operator++(int) {
+            Iterator old = *this;
+            ++*this;
+            return old;
+        }
         constexpr bool operator==(const Iterator&) const = default;
 
       private:
-        std::uint32_t bits_;
+        std::uint32_t bits_ = 0;
     };
 
     constexpr CardSet() = default;
     constexpr explicit CardSet(std::uint32_t bits) : bits_(bits) {}
 
     static constexpr CardSet of_suit(Suit suit) {
-        return CardSet(std::uint32_t{0x3F} << (static_cast<int>(suit) * RANKS));
+        return CardSet(std::uint32_t{0x3F} << (std::to_underlying(suit) * RANKS));
     }
 
     constexpr int size() const { return std::popcount(bits_); }
@@ -77,6 +93,8 @@ class CardSet {
     std::uint32_t bits_ = 0;
 };
 
+static_assert(std::forward_iterator<CardSet::Iterator>);
+
 inline constexpr CardSet FULL_DECK{(std::uint32_t{1} << DECK_SIZE) - 1};
 
 constexpr int points(Rank rank) {
@@ -91,13 +109,13 @@ constexpr int points(Rank rank) {
 }
 
 constexpr int redeal_value(Rank rank) {
-    constexpr int values[RANKS] = {0, 2, 3, 4, 10, 11};
-    return values[static_cast<int>(rank)];
+    constexpr std::array values{0, 2, 3, 4, 10, 11};
+    return values[std::to_underlying(rank)];
 }
 
 constexpr int meldunek_value(Suit suit) {
-    constexpr int values[SUITS] = {100, 80, 60, 40};
-    return values[static_cast<int>(suit)];
+    constexpr std::array values{100, 80, 60, 40};
+    return values[std::to_underlying(suit)];
 }
 
 constexpr int redeal_total(CardSet hand) {

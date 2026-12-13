@@ -1,5 +1,8 @@
 #include "tysiac/record.hpp"
 
+#include <algorithm>
+#include <array>
+#include <format>
 #include <stdexcept>
 #include <type_traits>
 
@@ -16,38 +19,37 @@ struct NamedRules {
     Rules rules;
 };
 
-constexpr NamedRules RULE_SETS[] = {
+constexpr auto RULE_SETS = std::to_array<NamedRules>({
     {"three-player", THREE_PLAYER},
     {"four-player-pairs", FOUR_PLAYER_PAIRS},
-};
+});
 
 std::string_view name_of(const Rules& rules) {
-    for (const NamedRules& named : RULE_SETS) {
-        if (named.rules == rules) {
-            return named.name;
-        }
+    auto named = std::ranges::find(RULE_SETS, rules, &NamedRules::rules);
+    if (named == RULE_SETS.end()) {
+        throw std::runtime_error("only the three-player and four-player pairs rules can be recorded");
     }
-    throw std::runtime_error("only the three-player and four-player pairs rules can be recorded");
+    return named->name;
 }
 
 Rules rules_named(const std::string& name) {
-    for (const NamedRules& named : RULE_SETS) {
-        if (named.name == name) {
-            return named.rules;
-        }
+    auto named = std::ranges::find(RULE_SETS, name, &NamedRules::name);
+    if (named == RULE_SETS.end()) {
+        throw std::runtime_error(
+            std::format("unknown rule set \"{}\", expected three-player or four-player-pairs", name)
+        );
     }
-    throw std::runtime_error("unknown rule set \"" + name +
-                             "\", expected three-player or four-player-pairs");
+    return named->rules;
 }
 
 // Read as a whole number
 template <class Number> Number whole(const nlohmann::json& json, const char* field) {
     const nlohmann::json& value = json.at(field);
-    bool fits = std::is_unsigned_v<Number> ? value.is_number_unsigned() : value.is_number_integer();
+    constexpr bool is_unsigned = std::is_unsigned_v<Number>;
+    bool fits = is_unsigned ? value.is_number_unsigned() : value.is_number_integer();
     if (!fits) {
-        throw std::runtime_error(std::string("not a game record: \"") + field +
-                                 "\" must be a whole number" +
-                                 (std::is_unsigned_v<Number> ? " of zero or more" : ""));
+        std::string_view range = is_unsigned ? " of zero or more" : "";
+        throw std::runtime_error(std::format("not a game record: \"{}\" must be a whole number{}", field, range));
     }
     return value.get<Number>();
 }
@@ -73,8 +75,7 @@ GameState replay(const GameRecord& record) {
     for (std::size_t i = 0; i < record.actions.size(); ++i) {
         Action action = record.actions[i];
         if (action < 0 || action >= ACTION_COUNT || !legal_actions(game).contains(action)) {
-            throw std::runtime_error("action " + std::to_string(i) + " (" + std::to_string(action) +
-                                     ") is not legal at that point");
+            throw std::runtime_error(std::format("action {} ({}) is not legal at that point", i, action));
         }
         apply(game, action);
     }
@@ -96,9 +97,9 @@ GameRecord record_from_json(std::string_view text) {
         nlohmann::json json = nlohmann::json::parse(text);
         int version = whole<int>(json, "version");
         if (version != RECORD_VERSION) {
-            throw std::runtime_error("record version " + std::to_string(version) +
-                                     " is not supported, this build reads version " +
-                                     std::to_string(RECORD_VERSION));
+            throw std::runtime_error(
+                std::format("record version {} is not supported, this build reads version {}", version, RECORD_VERSION)
+            );
         }
         return GameRecord{
             .rules = rules_named(json.at("rules").get<std::string>()),
@@ -106,7 +107,7 @@ GameRecord record_from_json(std::string_view text) {
             .actions = actions_from(json.at("actions")),
         };
     } catch (const nlohmann::json::exception& error) {
-        throw std::runtime_error(std::string("not a game record: ") + error.what());
+        throw std::runtime_error(std::format("not a game record: {}", error.what()));
     }
 }
 

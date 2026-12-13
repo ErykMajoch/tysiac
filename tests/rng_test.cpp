@@ -31,7 +31,7 @@ TEST_CASE("a bounded draw stays in range and reaches every value") {
     Rng rng(1);
     std::array<int, 6> counts{};
     for (int i = 0; i < 6000; ++i) {
-        std::uint32_t value = rng.below(6);
+        int value = rng.below(6);
         REQUIRE(value < 6);
         ++counts[value];
     }

@@ -1,5 +1,6 @@
 #include "tysiac/hand.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 namespace tysiac {
@@ -12,17 +13,14 @@ constexpr int BOMBKA_POINTS = 60;
 int next_seat(const HandState& state, int seat) { return (seat + 1) % state.rules.players; }
 
 bool has_meldunek(CardSet hand) {
-    for (int suit = 0; suit < SUITS; ++suit) {
-        auto s = static_cast<Suit>(suit);
-        if (hand.contains(Card(s, Rank::King)) && hand.contains(Card(s, Rank::Queen))) {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::any_of(ALL_SUITS, [&](Suit suit) {
+        return hand.contains(Card(suit, Rank::King)) && hand.contains(Card(suit, Rank::Queen));
+    });
 }
 
-bool within_cap(const HandState& state, int value) {
-    return !state.rules.bid_cap || value <= BID_CAP || has_meldunek(state.hands[state.to_act]);
+// The highest bid or raise the player to act may make
+int highest_bid(const HandState& state) {
+    return !state.rules.bid_cap || has_meldunek(state.hands[state.to_act]) ? MAX_BID : BID_CAP;
 }
 
 void start_licytacja(HandState& state) {
@@ -58,8 +56,7 @@ void take_deal(HandState& state, const Deal& dealt) {
 void take_kupka(HandState& state) {
     state.hands[state.declarer] = state.hands[state.declarer] | state.kupka;
     state.to_act = state.declarer;
-    bool bombka_left =
-        state.rules.bombki_per_player > 0 && state.context.bombki_left[state.declarer] > 0;
+    bool bombka_left = state.rules.bombki_per_player > 0 && state.context.bombki_left[state.declarer] > 0;
     state.stage = bombka_left ? Stage::Bombka : Stage::Give;
 }
 
@@ -138,8 +135,8 @@ int sztych_winner(const HandState& state) {
 
 bool sits(const HandState& state, Card card) {
     const Sztych& sztych = state.sztych;
-    return state.rules.siadanie && card.rank() == Rank::King && sztych.size > 0 &&
-           sztych.cards[sztych.size - 1] == Card(card.suit(), Rank::Queen);
+    return state.rules.siadanie && card.rank() == Rank::King && sztych.size > 0
+           && sztych.cards[sztych.size - 1] == Card(card.suit(), Rank::Queen);
 }
 
 void take_meldunek(HandState& state, Suit suit) {
@@ -221,14 +218,14 @@ ActionSet legal_actions(const HandState& state) {
         actions.insert(REDEAL);
         actions.insert(NO_REDEAL);
         break;
-    case Stage::Licytacja:
+    case Stage::Licytacja: {
         actions.insert(PAS);
-        for (int value = state.contract + BID_STEP; value <= MAX_BID; value += BID_STEP) {
-            if (within_cap(state, value)) {
-                actions.insert(bid_action(value));
-            }
+        int highest = highest_bid(state);
+        for (int value = state.contract + BID_STEP; value <= highest; value += BID_STEP) {
+            actions.insert(bid_action(value));
         }
         break;
+    }
     case Stage::Bombka:
         actions.insert(BOMBKA);
         actions.insert(NO_BOMBKA);
@@ -238,14 +235,14 @@ ActionSet legal_actions(const HandState& state) {
             actions.insert(give_action(card));
         }
         break;
-    case Stage::Raise:
+    case Stage::Raise: {
         actions.insert(NO_RAISE);
-        for (int value = state.contract + BID_STEP; value <= MAX_BID; value += BID_STEP) {
-            if (within_cap(state, value)) {
-                actions.insert(raise_action(value));
-            }
+        int highest = highest_bid(state);
+        for (int value = state.contract + BID_STEP; value <= highest; value += BID_STEP) {
+            actions.insert(raise_action(value));
         }
         break;
+    }
     case Stage::Play:
         if (state.sztych.size == 0) {
             CardSet hand = state.hands[state.to_act];

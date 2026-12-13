@@ -22,8 +22,8 @@ ActionSet every_action() {
         all.insert(give_action(Card(index)));
         all.insert(play_action(Card(index)));
     }
-    for (int suit = 0; suit < SUITS; ++suit) {
-        all.insert(meldunek_action(static_cast<Suit>(suit)));
+    for (Suit suit : ALL_SUITS) {
+        all.insert(meldunek_action(suit));
     }
     return all;
 }
@@ -59,8 +59,8 @@ TEST_CASE("bids, raises, cards and meldunki read back as the values they were ma
         CHECK(given_card(give_action(Card(index))) == Card(index));
         CHECK(played_card(play_action(Card(index))) == Card(index));
     }
-    for (int suit = 0; suit < SUITS; ++suit) {
-        CHECK(meldunek_suit(meldunek_action(static_cast<Suit>(suit))) == static_cast<Suit>(suit));
+    for (Suit suit : ALL_SUITS) {
+        CHECK(meldunek_suit(meldunek_action(suit)) == suit);
     }
 }
 

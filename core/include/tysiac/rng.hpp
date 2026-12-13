@@ -1,6 +1,8 @@
 #pragma once
 
 #include <bit>
+#include <cassert>
+#include <concepts>
 #include <cstdint>
 
 namespace tysiac {
@@ -8,8 +10,7 @@ namespace tysiac {
 /// PCG32 (pcg-random.org). Each stream id gives an independent sequence for the same seed.
 class Rng {
   public:
-    constexpr explicit Rng(std::uint64_t seed, std::uint64_t stream = 0)
-        : increment_((stream << 1) | 1) {
+    constexpr explicit Rng(std::uint64_t seed, std::uint64_t stream = 0) : increment_((stream << 1) | 1) {
         next();
         state_ += seed;
         next();
@@ -23,18 +24,20 @@ class Rng {
         return std::rotr(xorshifted, rotation);
     }
 
-    /// Uniform in [0, bound). Lemire's method on 32 bits, so no 128-bit multiply is needed.
-    constexpr std::uint32_t below(std::uint32_t bound) {
-        std::uint64_t product = std::uint64_t{next()} * bound;
+    /// Uniform in [0, bound). Lemire's method on 32 bits so no 128-bit multiply is needed.
+    constexpr int below(std::integral auto bound) {
+        assert(bound > 0 && static_cast<std::uint64_t>(bound) <= INT32_MAX);
+        auto range = static_cast<std::uint32_t>(bound);
+        std::uint64_t product = std::uint64_t{next()} * range;
         auto low = static_cast<std::uint32_t>(product);
-        if (low < bound) {
-            std::uint32_t threshold = (std::uint32_t{0} - bound) % bound;
+        if (low < range) {
+            std::uint32_t threshold = (0u - range) % range;
             while (low < threshold) {
-                product = std::uint64_t{next()} * bound;
+                product = std::uint64_t{next()} * range;
                 low = static_cast<std::uint32_t>(product);
             }
         }
-        return static_cast<std::uint32_t>(product >> 32);
+        return static_cast<int>(product >> 32);
     }
 
   private:

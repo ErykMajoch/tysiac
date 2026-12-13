@@ -10,16 +10,7 @@ using namespace tysiac;
 
 namespace {
 
-Action nth(const ActionSet& set, std::uint32_t n) {
-    auto it = set.begin();
-    for (; n > 0; --n) {
-        ++it;
-    }
-    return *it;
-}
-
-/// Random, except that every bid is a pas, a declarer on 880 raises to 120 and every meldunek is
-/// declared.
+/// Random, except that every bid is a pas, a declarer on 880 raises to 120 and every meldunek is declared.
 Action steady_action(const GameState& game, Rng& chooser) {
     const HandState& hand = game.hand;
     ActionSet legal = legal_actions(game);
@@ -27,9 +18,7 @@ Action steady_action(const GameState& game, Rng& chooser) {
     case Stage::Licytacja:
         return PAS;
     case Stage::Raise:
-        return game.context.scores[side_of(hand.rules, hand.declarer)] == LOCK_SCORE
-                   ? raise_action(120)
-                   : NO_RAISE;
+        return game.context.scores[side_of(hand.rules, hand.declarer)] == LOCK_SCORE ? raise_action(120) : NO_RAISE;
     case Stage::Play:
         for (Action action : legal) {
             if (action >= FIRST_MELDUNEK) {
@@ -40,7 +29,7 @@ Action steady_action(const GameState& game, Rng& chooser) {
     default:
         break;
     }
-    return nth(legal, chooser.below(static_cast<std::uint32_t>(legal.size())));
+    return legal.nth(chooser.below(legal.size()));
 }
 
 void finish_hand(GameState& game, Rng& chooser) {
@@ -81,8 +70,7 @@ TEST_CASE("a redeal keeps the dealer and does not count as a hand") {
     CHECK(game.hand.context.dealer == 0);
 }
 
-TEST_CASE("each player may declare three bombki each giving the other two 60 and passing the "
-          "deal on") {
+TEST_CASE("each player may declare three bombki each giving the other two 60 and passing the deal on") {
     GameState game = start_game(THREE_PLAYER, Rng(3));
     for (int hand = 0; hand < 9; ++hand) {
         while (game.hand.stage == Stage::Redeal) {
@@ -139,8 +127,10 @@ TEST_CASE("the same seed and the same choices give the same game") {
     CHECK(actions(5) != actions(6));
 }
 
-TEST_CASE("games end with one side on 1000 or more, no score ever sits between 880 and 1000 and "
-          "every played hand hands out 120 card points") {
+TEST_CASE(
+    "games end with one side on 1000 or more, no score ever sits between 880 and 1000 and every played hand hands out "
+    "120 card points"
+) {
     for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
         int bombki = 0;
         for (std::uint64_t seed = 0; seed < 500; ++seed) {
