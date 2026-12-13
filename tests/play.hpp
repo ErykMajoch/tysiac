@@ -1,5 +1,6 @@
 #pragma once
 
+#include "tysiac/bot.hpp"
 #include "tysiac/game.hpp"
 
 namespace tysiac {
@@ -34,7 +35,7 @@ inline Action cautious_action(const GameState& game, Rng& chooser) {
     default:
         break;
     }
-    return legal.nth(chooser.below(legal.size()));
+    return random_action(legal, chooser);
 }
 
 } // namespace tysiac

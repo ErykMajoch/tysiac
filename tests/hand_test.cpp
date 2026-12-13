@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "tysiac/bot.hpp"
 #include "tysiac/hand.hpp"
 
 using namespace tysiac;
@@ -452,7 +453,7 @@ TEST_CASE("random legal actions always finish a hand with every card played exac
         while (state.stage != Stage::Finished) {
             ActionSet legal = legal_actions(state);
             REQUIRE(!legal.empty());
-            apply(state, legal.nth(chooser.below(legal.size())));
+            apply(state, random_action(legal, chooser));
         }
 
         if (state.bombka) {

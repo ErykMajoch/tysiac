@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <optional>
 
@@ -19,6 +20,8 @@ struct HandContext {
     int dealer = 0;
     std::array<int, PLAYERS> bombki_left{};
     std::array<int, PLAYERS> scores{};
+
+    friend bool operator==(const HandContext&, const HandContext&) = default;
 };
 
 /// Cards in the order played, the first from the leader
@@ -26,7 +29,26 @@ struct Sztych {
     int leader = 0;
     int size = 0;
     std::array<Card, PLAYERS> cards{};
+
+    friend bool operator==(const Sztych&, const Sztych&) = default;
 };
+
+/// A bid, pas, bombka decision, raise or card that everyone at the table saw
+struct Turn {
+    std::uint8_t seat = 0;
+    std::uint8_t action = 0;
+
+    constexpr Turn() = default;
+    constexpr Turn(int by, Action taken)
+        : seat(static_cast<std::uint8_t>(by)), action(static_cast<std::uint8_t>(taken)) {
+        assert(by >= 0 && by < PLAYERS && taken >= 0 && taken < ACTION_COUNT);
+    }
+
+    friend constexpr bool operator==(Turn, Turn) = default;
+};
+
+/// Every bid, the two pas that end the bidding, the bombka and raise decisions and every card
+inline constexpr int MAX_TURNS = BID_VALUES + (PLAYERS - 1) + 2 + DECK_SIZE;
 
 /// Seats run clockwise so the dealer's left is the next seat up
 struct HandState {
@@ -46,6 +68,8 @@ struct HandState {
     std::array<CardSet, PLAYERS> won{};
     std::array<int, PLAYERS> sztychy{};
     std::array<int, PLAYERS> meldunki{};
+    std::array<Turn, MAX_TURNS> turns{};
+    int turn_count = 0;
 };
 
 struct HandResult {

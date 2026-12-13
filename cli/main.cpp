@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <print>
 #include <random>
@@ -17,7 +18,9 @@
 #include <utility>
 #include <vector>
 
+#include "tysiac/bot.hpp"
 #include "tysiac/game.hpp"
+#include "tysiac/observation.hpp"
 #include "tysiac/record.hpp"
 
 using namespace tysiac;
@@ -268,15 +271,27 @@ template <class Choose> void run(GameState game, int viewer, Choose choose) {
     std::println("\n{} won with {}.", capitalised(name(seat, viewer)), game.context.scores[seat]);
 }
 
-int play(std::uint64_t seed) {
-    std::println("Seed {}. You are player 0, against two random players.", seed);
-    Rng bots(seed, 1);
+int play(std::uint64_t seed, std::string_view first, std::string_view second) {
+    std::array<std::string_view, PLAYERS> names{"", first, second};
+    std::array<std::unique_ptr<Bot>, PLAYERS> bots;
+    for (int seat = HUMAN + 1; seat < PLAYERS; ++seat) {
+        bots[seat] = make_bot(names[seat]);
+        if (!bots[seat]) {
+            std::println(stderr, "No bot called \"{}\". Bots: random, greedy", names[seat]);
+            return 2;
+        }
+    }
+    std::println("Seed {}. You are player 0, against {} as player 1 and {} as player 2.", seed, first, second);
+    std::vector<Rng> streams;
+    for (int seat = 0; seat < PLAYERS; ++seat) {
+        streams.emplace_back(seed, seat + 1);
+    }
     run(start_game(Rng(seed)), HUMAN, [&](const GameState& game) -> std::optional<Action> {
-        if (current_player(game) == HUMAN) {
+        int seat = current_player(game);
+        if (seat == HUMAN) {
             return ask(game);
         }
-        ActionSet legal = legal_actions(game);
-        return legal.nth(bots.below(legal.size()));
+        return bots[seat]->choose(observe(game, seat), legal_actions(game), 0, streams[seat]);
     });
     return 0;
 }
@@ -321,12 +336,13 @@ int main(int argc, char** argv) {
     if (args.size() == 2 && args[0] == "replay") {
         return replay_file(std::string(args[1]));
     }
-    if (args.empty()) {
-        return play(std::random_device{}());
+    std::optional<std::uint64_t> seed = args.empty() ? std::random_device{}() : number(args[0]);
+    if (seed && args.size() <= 1) {
+        return play(*seed, "random", "random");
     }
-    if (auto seed = args.size() == 1 ? number(args[0]) : std::nullopt) {
-        return play(*seed);
+    if (seed && args.size() == 3) {
+        return play(*seed, args[1], args[2]);
     }
-    std::println(stderr, "Usage: tysiac-cli [seed]\n       tysiac-cli replay <record.json>");
+    std::println(stderr, "Usage: tysiac-cli [seed [<bot> <bot>]]\n       tysiac-cli replay <record.json>");
     return 2;
 }

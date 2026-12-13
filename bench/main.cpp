@@ -4,6 +4,7 @@
 #include <print>
 #include <string_view>
 
+#include "tysiac/bot.hpp"
 #include "tysiac/hand.hpp"
 
 using namespace tysiac;
@@ -27,8 +28,7 @@ int main(int argc, char** argv) {
     for (long long i = 0; i < hands; ++i) {
         HandState hand = start_hand(context, Rng(static_cast<std::uint64_t>(i)));
         while (hand.stage != Stage::Finished) {
-            ActionSet legal = legal_actions(hand);
-            apply(hand, legal.nth(chooser.below(legal.size())));
+            apply(hand, random_action(legal_actions(hand), chooser));
         }
         checksum += hand_result(hand).change[0];
     }

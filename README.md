@@ -30,17 +30,35 @@ cmake -P cmake/check_format.cmake
 
 ## Playing in the terminal
 
-`tysiac-cli` plays a three-player game with you as player 0 against two players that pick random legal moves. Type the number of a choice, or `q` to quit. Pass a seed to get the same deal again.
+`tysiac-cli` plays a three-player game with you as player 0 against two bots, random ones unless you name others. Type the number of a choice, or `q` to quit. Pass a seed to get the same deal again.
 
 ```sh
 # Windows after building the release configuration
 build/windows/Release/tysiac-cli 42
+
+# Against greedy as player 1 and random as player 2
+build/windows/Release/tysiac-cli 42 greedy random
 
 # Print a saved game with every hand open
 build/windows/Release/tysiac-cli replay tests/records/game_32.json
 ```
 
 On Linux the programs are in `build/linux/Release`.
+
+## Bots
+
+| Bot | Playstyle |
+| --- | --- |
+| `random` | Any legal move, at random |
+| `greedy` | Never bids, gives its lowest cards, declares every meldunek, leads its highest card and follows with its lowest. On 880 it raises to 120 to win. |
+
+`tysiac-match` plays games between three bots, writes every game's record to a file, one per line, and prints wins, first places, mean final score and points per hand for each seat. A game nobody has won after 200 hands stops there.
+
+```sh
+# 10,000 games of greedy against two random bots from seed 1
+mkdir runs
+build/windows/Release/tysiac-match greedy random random 10000 1 runs/greedy_random_random.jsonl
+```
 
 ## Checking the engine
 

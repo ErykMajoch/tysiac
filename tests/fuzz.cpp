@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "play.hpp"
+#include "tysiac/bot.hpp"
 
 using namespace tysiac;
 
@@ -129,7 +130,7 @@ Problem check_random_hand(std::uint64_t seed) {
         if (legal.empty()) {
             return "no legal action before the hand ended";
         }
-        apply(hand, legal.nth(rng.below(legal.size())));
+        apply(hand, random_action(legal, rng));
         if (!every_card_in_one_place(hand)) {
             return "a card is missing or in two places";
         }

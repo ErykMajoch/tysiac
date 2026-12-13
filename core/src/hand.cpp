@@ -126,6 +126,12 @@ int sztych_winner(const HandState& state) {
     return (sztych.leader + best) % PLAYERS;
 }
 
+void record_turn(HandState& state, Action action) {
+    assert(state.turn_count < MAX_TURNS);
+    state.turns[state.turn_count] = Turn(state.to_act, action);
+    ++state.turn_count;
+}
+
 void take_meldunek(HandState& state, Suit suit) {
     state.trumf = suit;
     state.meldunki[state.to_act] += meldunek_value(suit);
@@ -248,6 +254,9 @@ ActionSet legal_actions(const HandState& state) {
 
 void apply(HandState& state, Action action) {
     assert(legal_actions(state).contains(action));
+    if (state.stage != Stage::Redeal && state.stage != Stage::Give) {
+        record_turn(state, action);
+    }
     switch (state.stage) {
     case Stage::Redeal:
         if (action == REDEAL) {

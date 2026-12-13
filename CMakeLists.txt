@@ -14,9 +14,12 @@ else()
 endif()
 
 add_library(tysiac_core STATIC
+    core/src/bot.cpp
     core/src/deal.cpp
     core/src/game.cpp
     core/src/hand.cpp
+    core/src/match.cpp
+    core/src/observation.cpp
     core/src/record.cpp
     core/src/version.cpp
 )
@@ -34,6 +37,10 @@ target_link_libraries(tysiac_core PRIVATE nlohmann_json::nlohmann_json)
 add_executable(tysiac-cli cli/main.cpp)
 target_link_libraries(tysiac-cli PRIVATE tysiac_core)
 target_compile_options(tysiac-cli PRIVATE ${TYSIAC_WARNINGS})
+
+add_executable(tysiac-match match/main.cpp)
+target_link_libraries(tysiac-match PRIVATE tysiac_core)
+target_compile_options(tysiac-match PRIVATE ${TYSIAC_WARNINGS})
 
 add_executable(tysiac-bench bench/main.cpp)
 target_link_libraries(tysiac-bench PRIVATE tysiac_core)
@@ -53,11 +60,14 @@ enable_testing()
 
 add_executable(tysiac_tests
     tests/action_test.cpp
+    tests/bot_test.cpp
     tests/card_test.cpp
     tests/deal_test.cpp
     tests/game_test.cpp
     tests/golden_test.cpp
     tests/hand_test.cpp
+    tests/match_test.cpp
+    tests/observation_test.cpp
     tests/record_test.cpp
     tests/rng_test.cpp
     tests/version_test.cpp

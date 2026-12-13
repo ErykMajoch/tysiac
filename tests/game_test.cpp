@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "tysiac/bot.hpp"
 #include "tysiac/game.hpp"
 
 using namespace tysiac;
@@ -29,7 +30,7 @@ Action steady_action(const GameState& game, Rng& chooser) {
     default:
         break;
     }
-    return legal.nth(chooser.below(legal.size()));
+    return random_action(legal, chooser);
 }
 
 void finish_hand(GameState& game, Rng& chooser) {
