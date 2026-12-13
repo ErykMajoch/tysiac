@@ -4,46 +4,29 @@
 
 namespace tysiac {
 
-enum class DeclarerReward { Contract, Total };
+inline constexpr int PLAYERS = 3;
+inline constexpr int DEAL_SIZE = 7;
+inline constexpr int KUPKA_SIZE = 3;
 
-struct Rules {
-    int players;
-    int deal_size;
-    int kupka_size;
-    bool bid_cap;
-    int bombki_per_player;
-    bool siadanie;
-    DeclarerReward declarer_reward;
-    bool under_21_redeal;
+/// A player whose dealt cards are worth less than this on the redeal values may ask for a redeal
+inline constexpr int REDEAL_LIMIT = 21;
 
-    friend constexpr bool operator==(const Rules&, const Rules&) = default;
-};
+inline constexpr int OPENING_BID = 100;
+inline constexpr int BID_STEP = 10;
+/// Every card point and all four meldunki
+inline constexpr int MAX_BID = 400;
+/// Bids and raises above this need a king and queen of one suit in hand
+inline constexpr int BID_CAP = 120;
 
-inline constexpr int MAX_PLAYERS = 4;
+/// In each game
+inline constexpr int BOMBKI_PER_PLAYER = 3;
+/// What each opponent scores when the declarer gives up the hand
+inline constexpr int BOMBKA_POINTS = 60;
 
-inline constexpr Rules THREE_PLAYER{
-    .players = 3,
-    .deal_size = 7,
-    .kupka_size = 3,
-    .bid_cap = true,
-    .bombki_per_player = 3,
-    .siadanie = false,
-    .declarer_reward = DeclarerReward::Contract,
-    .under_21_redeal = true,
-};
+/// No score may sit above this and below the winning score
+inline constexpr int LOCK_SCORE = 880;
+inline constexpr int WINNING_SCORE = 1000;
 
-inline constexpr Rules FOUR_PLAYER_PAIRS{
-    .players = 4,
-    .deal_size = 5,
-    .kupka_size = 4,
-    .bid_cap = false,
-    .bombki_per_player = 0,
-    .siadanie = true,
-    .declarer_reward = DeclarerReward::Total,
-    .under_21_redeal = false,
-};
-
-static_assert(THREE_PLAYER.players * THREE_PLAYER.deal_size + THREE_PLAYER.kupka_size == DECK_SIZE);
-static_assert(FOUR_PLAYER_PAIRS.players * FOUR_PLAYER_PAIRS.deal_size + FOUR_PLAYER_PAIRS.kupka_size == DECK_SIZE);
+static_assert(PLAYERS * DEAL_SIZE + KUPKA_SIZE == DECK_SIZE);
 
 } // namespace tysiac

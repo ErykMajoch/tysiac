@@ -63,20 +63,3 @@ the declarer and make it to 1000. A player on 880 scores nothing as a defender, 
 bomb, and stays there until they win or fail a contract. They can still declare a bomb.
 
 The first declarer to make a contract and reach 1000 wins.
-
-## Playing in pairs
-
-Four players can play in two pairs, partners sitting opposite and sharing one score. The
-differences:
-
-- Five cards each and four in the kitty. The declarer gives a card to all three others, partner
-  included.
-- No weak-hand redeal, no bombs, and no marriage needed to bid above 120.
-- Players must beat the suit led even when their partner is winning the trick.
-- One trick by either partner makes all the pair's marriages count.
-- A declaring pair that makes its contract scores its whole total, not the contract.
-
-Pairs can also sit on someone (siadanie). When a player puts down a king straight after an
-opponent's queen of the same suit, in the same trick, their pair scores that marriage. The suit
-becomes trumps at once, and cards of that suit already in the trick count as trumps too. It is
-automatic, and the king still has to be a card the player is allowed to play.

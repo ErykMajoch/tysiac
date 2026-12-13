@@ -7,10 +7,7 @@ namespace tysiac {
 
 namespace {
 
-constexpr int REDEAL_LIMIT = 21;
-constexpr int BOMBKA_POINTS = 60;
-
-int next_seat(const HandState& state, int seat) { return (seat + 1) % state.rules.players; }
+int next_seat(int seat) { return (seat + 1) % PLAYERS; }
 
 bool has_meldunek(CardSet hand) {
     return std::ranges::any_of(ALL_SUITS, [&](Suit suit) {
@@ -19,22 +16,20 @@ bool has_meldunek(CardSet hand) {
 }
 
 // The highest bid or raise the player to act may make
-int highest_bid(const HandState& state) {
-    return !state.rules.bid_cap || has_meldunek(state.hands[state.to_act]) ? MAX_BID : BID_CAP;
-}
+int highest_bid(const HandState& state) { return has_meldunek(state.hands[state.to_act]) ? MAX_BID : BID_CAP; }
 
 void start_licytacja(HandState& state) {
-    int opener = next_seat(state, state.context.dealer);
+    int opener = next_seat(state.context.dealer);
     state.stage = Stage::Licytacja;
     state.contract = OPENING_BID;
     state.declarer = opener;
-    state.to_act = next_seat(state, opener);
+    state.to_act = next_seat(opener);
 }
 
 // Turn to the first seat from here round to the dealer that may ask for a redeal, if any
 void offer_redeal_from(HandState& state, int seat) {
     while (true) {
-        if (state.rules.under_21_redeal && redeal_total(state.hands[seat]) < REDEAL_LIMIT) {
+        if (redeal_total(state.hands[seat]) < REDEAL_LIMIT) {
             state.stage = Stage::Redeal;
             state.to_act = seat;
             return;
@@ -43,27 +38,26 @@ void offer_redeal_from(HandState& state, int seat) {
             start_licytacja(state);
             return;
         }
-        seat = next_seat(state, seat);
+        seat = next_seat(seat);
     }
 }
 
 void take_deal(HandState& state, const Deal& dealt) {
     state.hands = dealt.hands;
     state.kupka = dealt.kupka;
-    offer_redeal_from(state, next_seat(state, state.context.dealer));
+    offer_redeal_from(state, next_seat(state.context.dealer));
 }
 
 void take_kupka(HandState& state) {
     state.hands[state.declarer] = state.hands[state.declarer] | state.kupka;
     state.to_act = state.declarer;
-    bool bombka_left = state.rules.bombki_per_player > 0 && state.context.bombki_left[state.declarer] > 0;
-    state.stage = bombka_left ? Stage::Bombka : Stage::Give;
+    state.stage = state.context.bombki_left[state.declarer] > 0 ? Stage::Bombka : Stage::Give;
 }
 
 void next_bidder(HandState& state) {
-    int seat = next_seat(state, state.to_act);
+    int seat = next_seat(state.to_act);
     while (state.passed[seat]) {
-        seat = next_seat(state, seat);
+        seat = next_seat(seat);
     }
     // Everyone after the highest bidder has passed by the time the turn comes back to them
     if (seat == state.declarer) {
@@ -121,7 +115,6 @@ bool takes(std::optional<Suit> trumf, Card card, Card best) {
     return card.suit() == trumf;
 }
 
-// Decided by the trumf at the end of the sztych
 int sztych_winner(const HandState& state) {
     const Sztych& sztych = state.sztych;
     int best = 0;
@@ -130,18 +123,12 @@ int sztych_winner(const HandState& state) {
             best = i;
         }
     }
-    return (sztych.leader + best) % state.rules.players;
-}
-
-bool sits(const HandState& state, Card card) {
-    const Sztych& sztych = state.sztych;
-    return state.rules.siadanie && card.rank() == Rank::King && sztych.size > 0
-           && sztych.cards[sztych.size - 1] == Card(card.suit(), Rank::Queen);
+    return (sztych.leader + best) % PLAYERS;
 }
 
 void take_meldunek(HandState& state, Suit suit) {
     state.trumf = suit;
-    state.meldunki[side_of(state.rules, state.to_act)] += meldunek_value(suit);
+    state.meldunki[state.to_act] += meldunek_value(suit);
 }
 
 void play_card(HandState& state, Card card) {
@@ -149,16 +136,15 @@ void play_card(HandState& state, Card card) {
     state.hands[state.to_act].erase(card);
     sztych.cards[sztych.size] = card;
     ++sztych.size;
-    if (sztych.size < state.rules.players) {
-        state.to_act = next_seat(state, state.to_act);
+    if (sztych.size < PLAYERS) {
+        state.to_act = next_seat(state.to_act);
         return;
     }
     int winner = sztych_winner(state);
-    int side = side_of(state.rules, winner);
-    for (int i = 0; i < sztych.size; ++i) {
-        state.won[side].insert(sztych.cards[i]);
+    for (Card played : sztych.cards) {
+        state.won[winner].insert(played);
     }
-    ++state.sztychy[side];
+    ++state.sztychy[winner];
     state.sztych = Sztych{.leader = winner};
     state.to_act = winner;
     if (state.hands[winner].empty()) {
@@ -185,17 +171,13 @@ int capped_change(int score, int gain, bool declarer) {
 
 } // namespace
 
-int side_of(const Rules& rules, int seat) { return rules.players == 4 ? seat % 2 : seat; }
-
-int sides(const Rules& rules) { return rules.players == 4 ? 2 : rules.players; }
-
-HandState start_hand(const Rules& rules, const HandContext& context, Rng rng) {
-    Deal dealt = deal(rules, rng);
-    return start_hand(rules, context, dealt, rng);
+HandState start_hand(const HandContext& context, Rng rng) {
+    Deal dealt = deal(rng);
+    return start_hand(context, dealt, rng);
 }
 
-HandState start_hand(const Rules& rules, const HandContext& context, const Deal& dealt, Rng rng) {
-    HandState state{.rules = rules, .context = context, .rng = rng};
+HandState start_hand(const HandContext& context, const Deal& dealt, Rng rng) {
+    HandState state{.context = context, .rng = rng};
     take_deal(state, dealt);
     return state;
 }
@@ -204,9 +186,9 @@ int current_player(const HandState& state) { return state.to_act; }
 
 // The declarer itself once every other player has a card
 int next_recipient(const HandState& state) {
-    int seat = (state.declarer + 1) % state.rules.players;
+    int seat = next_seat(state.declarer);
     while (!state.received[seat].empty()) {
-        seat = (seat + 1) % state.rules.players;
+        seat = next_seat(seat);
     }
     return seat;
 }
@@ -269,11 +251,11 @@ void apply(HandState& state, Action action) {
     switch (state.stage) {
     case Stage::Redeal:
         if (action == REDEAL) {
-            take_deal(state, deal(state.rules, state.rng));
+            take_deal(state, deal(state.rng));
         } else if (state.to_act == state.context.dealer) {
             start_licytacja(state);
         } else {
-            offer_redeal_from(state, next_seat(state, state.to_act));
+            offer_redeal_from(state, next_seat(state.to_act));
         }
         break;
     case Stage::Licytacja:
@@ -317,11 +299,7 @@ void apply(HandState& state, Action action) {
             take_meldunek(state, suit);
             play_card(state, Card(suit, Rank::Queen));
         } else {
-            Card card = played_card(action);
-            if (sits(state, card)) {
-                take_meldunek(state, card.suit());
-            }
-            play_card(state, card);
+            play_card(state, played_card(action));
         }
         break;
     case Stage::Finished:
@@ -332,24 +310,22 @@ void apply(HandState& state, Action action) {
 HandResult hand_result(const HandState& state) {
     assert(state.stage == Stage::Finished);
     HandResult result;
-    int declarer = side_of(state.rules, state.declarer);
-    for (int side = 0; side < sides(state.rules); ++side) {
-        bool declaring = side == declarer;
+    for (int seat = 0; seat < PLAYERS; ++seat) {
+        bool declaring = seat == state.declarer;
         int gain = 0;
         if (state.bombka) {
             gain = declaring ? 0 : BOMBKA_POINTS;
         } else {
-            result.card_points[side] = card_points(state.won[side]);
-            result.meldunki[side] = state.sztychy[side] > 0 ? state.meldunki[side] : 0;
-            int total = result.card_points[side] + result.meldunki[side];
+            result.card_points[seat] = card_points(state.won[seat]);
+            result.meldunki[seat] = state.sztychy[seat] > 0 ? state.meldunki[seat] : 0;
+            int total = result.card_points[seat] + result.meldunki[seat];
             gain = total;
             if (declaring) {
                 result.made = total >= state.contract;
-                bool contract_only = state.rules.declarer_reward == DeclarerReward::Contract;
-                gain = !result.made ? -state.contract : contract_only ? state.contract : total;
+                gain = result.made ? state.contract : -state.contract;
             }
         }
-        result.change[side] = capped_change(state.context.scores[side], gain, declaring);
+        result.change[seat] = capped_change(state.context.scores[seat], gain, declaring);
     }
     return result;
 }

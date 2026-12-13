@@ -18,7 +18,7 @@ Action steady_action(const GameState& game, Rng& chooser) {
     case Stage::Licytacja:
         return PAS;
     case Stage::Raise:
-        return game.context.scores[side_of(hand.rules, hand.declarer)] == LOCK_SCORE ? raise_action(120) : NO_RAISE;
+        return game.context.scores[hand.declarer] == LOCK_SCORE ? raise_action(120) : NO_RAISE;
     case Stage::Play:
         for (Action action : legal) {
             if (action >= FIRST_MELDUNEK) {
@@ -42,27 +42,25 @@ void finish_hand(GameState& game, Rng& chooser) {
 } // namespace
 
 TEST_CASE("each hand passes the deal one seat clockwise") {
-    for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
-        GameState game = start_game(rules, Rng(7));
-        Rng chooser(7, 1);
-        CHECK(game.hand.context.dealer == 0);
-        for (int hands = 1; hands <= rules.players + 1; ++hands) {
-            finish_hand(game, chooser);
-            REQUIRE(!winner(game));
-            CHECK(game.hands_played == hands);
-            CHECK(game.context.dealer == hands % rules.players);
-            CHECK(game.hand.context.dealer == hands % rules.players);
-        }
+    GameState game = start_game(Rng(7));
+    Rng chooser(7, 1);
+    CHECK(game.hand.context.dealer == 0);
+    for (int hands = 1; hands <= PLAYERS + 1; ++hands) {
+        finish_hand(game, chooser);
+        REQUIRE(!winner(game));
+        CHECK(game.hands_played == hands);
+        CHECK(game.context.dealer == hands % PLAYERS);
+        CHECK(game.hand.context.dealer == hands % PLAYERS);
     }
 }
 
 TEST_CASE("a redeal keeps the dealer and does not count as a hand") {
     std::uint64_t seed = 0;
-    GameState game = start_game(THREE_PLAYER, Rng(seed));
+    GameState game = start_game(Rng(seed));
     while (game.hand.stage != Stage::Redeal) {
         ++seed;
         REQUIRE(seed < 100);
-        game = start_game(THREE_PLAYER, Rng(seed));
+        game = start_game(Rng(seed));
     }
     apply(game, REDEAL);
     CHECK(game.hands_played == 0);
@@ -71,7 +69,7 @@ TEST_CASE("a redeal keeps the dealer and does not count as a hand") {
 }
 
 TEST_CASE("each player may declare three bombki each giving the other two 60 and passing the deal on") {
-    GameState game = start_game(THREE_PLAYER, Rng(3));
+    GameState game = start_game(Rng(3));
     for (int hand = 0; hand < 9; ++hand) {
         while (game.hand.stage == Stage::Redeal) {
             apply(game, NO_REDEAL);
@@ -86,11 +84,11 @@ TEST_CASE("each player may declare three bombki each giving the other two 60 and
         CHECK(game.context.dealer == (hand + 1) % 3);
         CHECK(game.context.bombki_left[declarer] == 2 - hand / 3);
         if (hand == 0) {
-            CHECK(game.context.bombki_left == std::array<int, MAX_PLAYERS>{3, 2, 3, 0});
+            CHECK(game.context.bombki_left == std::array{3, 2, 3});
         }
     }
     CHECK(game.hands_played == 9);
-    CHECK(game.context.scores == std::array<int, MAX_PLAYERS>{360, 360, 360, 0});
+    CHECK(game.context.scores == std::array{360, 360, 360});
 
     while (game.hand.stage == Stage::Redeal) {
         apply(game, NO_REDEAL);
@@ -103,7 +101,7 @@ TEST_CASE("each player may declare three bombki each giving the other two 60 and
 
 TEST_CASE("every deal of a game comes from the game's seed") {
     auto second_deal = [](std::uint64_t seed) {
-        GameState game = start_game(THREE_PLAYER, Rng(seed));
+        GameState game = start_game(Rng(seed));
         Rng chooser(0, 1);
         finish_hand(game, chooser);
         return game.hand.hands;
@@ -114,7 +112,7 @@ TEST_CASE("every deal of a game comes from the game's seed") {
 
 TEST_CASE("the same seed and the same choices give the same game") {
     auto actions = [](std::uint64_t seed) {
-        GameState game = start_game(THREE_PLAYER, Rng(seed));
+        GameState game = start_game(Rng(seed));
         Rng chooser(seed, 1);
         std::vector<Action> taken;
         while (!winner(game)) {
@@ -128,50 +126,48 @@ TEST_CASE("the same seed and the same choices give the same game") {
 }
 
 TEST_CASE(
-    "games end with one side on 1000 or more, no score ever sits between 880 and 1000 and every played hand hands out "
-    "120 card points"
+    "games end with one player on 1000 or more, no score ever sits between 880 and 1000 and every played hand hands "
+    "out 120 card points"
 ) {
-    for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
-        int bombki = 0;
-        for (std::uint64_t seed = 0; seed < 500; ++seed) {
-            GameState game = start_game(rules, Rng(seed));
-            Rng chooser(seed, 1);
-            while (!winner(game)) {
-                REQUIRE(game.hands_played < 5000);
-                Action action = steady_action(game, chooser);
-                HandState hand = game.hand;
-                apply(hand, action);
-                std::array<int, MAX_PLAYERS> before = game.context.scores;
-                apply(game, action);
-                if (hand.stage != Stage::Finished) {
-                    continue;
-                }
-
-                HandResult result = hand_result(hand);
-                int card_points = 0;
-                for (int side = 0; side < MAX_PLAYERS; ++side) {
-                    card_points += result.card_points[side];
-                    int score = game.context.scores[side];
-                    CHECK(score == before[side] + result.change[side]);
-                    CHECK((score <= LOCK_SCORE || score >= WINNING_SCORE));
-                }
-                if (hand.bombka) {
-                    ++bombki;
-                } else {
-                    CHECK(card_points == 120);
-                }
+    int bombki = 0;
+    for (std::uint64_t seed = 0; seed < 500; ++seed) {
+        GameState game = start_game(Rng(seed));
+        Rng chooser(seed, 1);
+        while (!winner(game)) {
+            REQUIRE(game.hands_played < 5000);
+            Action action = steady_action(game, chooser);
+            HandState hand = game.hand;
+            apply(hand, action);
+            std::array<int, PLAYERS> before = game.context.scores;
+            apply(game, action);
+            if (hand.stage != Stage::Finished) {
+                continue;
             }
 
-            int winners = 0;
-            for (int side = 0; side < MAX_PLAYERS; ++side) {
-                if (game.context.scores[side] >= WINNING_SCORE) {
-                    ++winners;
-                    CHECK(winner(game) == side);
-                }
+            HandResult result = hand_result(hand);
+            int card_points = 0;
+            for (int seat = 0; seat < PLAYERS; ++seat) {
+                card_points += result.card_points[seat];
+                int score = game.context.scores[seat];
+                CHECK(score == before[seat] + result.change[seat]);
+                CHECK((score <= LOCK_SCORE || score >= WINNING_SCORE));
             }
-            CHECK(winners == 1);
-            CHECK(legal_actions(game).empty());
+            if (hand.bombka) {
+                ++bombki;
+            } else {
+                CHECK(card_points == 120);
+            }
         }
-        CHECK((bombki > 0) == (rules.bombki_per_player > 0));
+
+        int winners = 0;
+        for (int seat = 0; seat < PLAYERS; ++seat) {
+            if (game.context.scores[seat] >= WINNING_SCORE) {
+                ++winners;
+                CHECK(winner(game) == seat);
+            }
+        }
+        CHECK(winners == 1);
+        CHECK(legal_actions(game).empty());
     }
+    CHECK(bombki > 0);
 }

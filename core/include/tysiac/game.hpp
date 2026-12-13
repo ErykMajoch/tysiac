@@ -5,7 +5,6 @@
 #include "tysiac/action.hpp"
 #include "tysiac/hand.hpp"
 #include "tysiac/rng.hpp"
-#include "tysiac/rules.hpp"
 
 namespace tysiac {
 
@@ -16,7 +15,7 @@ struct GameState {
 };
 
 /// Seat 0 deals first
-GameState start_game(const Rules& rules, Rng rng);
+GameState start_game(Rng rng);
 
 int current_player(const GameState& game);
 

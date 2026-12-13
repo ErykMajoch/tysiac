@@ -32,12 +32,12 @@ Deck deck_with(std::initializer_list<std::pair<int, Card>> placements) {
     return deck;
 }
 
-void check_every_card_placed_once(const Rules& rules, const Deal& deal) {
+void check_every_card_placed_once(const Deal& deal) {
     CardSet seen = deal.kupka;
     int total = deal.kupka.size();
-    for (int seat = 0; seat < rules.players; ++seat) {
-        seen = seen | deal.hands[seat];
-        total += deal.hands[seat].size();
+    for (CardSet hand : deal.hands) {
+        seen = seen | hand;
+        total += hand.size();
     }
     CHECK(seen == FULL_DECK);
     CHECK(total == DECK_SIZE);
@@ -45,31 +45,19 @@ void check_every_card_placed_once(const Rules& rules, const Deal& deal) {
 
 } // namespace
 
-TEST_CASE("three players get 7 cards each and the kupka 3") {
+TEST_CASE("each player gets 7 cards and the kupka 3") {
     Rng rng(5);
-    Deal deal = tysiac::deal(THREE_PLAYER, rng);
+    Deal deal = tysiac::deal(rng);
     CHECK(deal.hands[0].size() == 7);
     CHECK(deal.hands[1].size() == 7);
     CHECK(deal.hands[2].size() == 7);
-    CHECK(deal.hands[3].empty());
     CHECK(deal.kupka.size() == 3);
 }
 
-TEST_CASE("four players get 5 cards each and the kupka 4") {
-    Rng rng(5);
-    Deal deal = tysiac::deal(FOUR_PLAYER_PAIRS, rng);
-    for (int seat = 0; seat < 4; ++seat) {
-        CHECK(deal.hands[seat].size() == 5);
-    }
-    CHECK(deal.kupka.size() == 4);
-}
-
 TEST_CASE("every deal places each card exactly once") {
-    for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
-        for (std::uint64_t seed = 0; seed < 1000; ++seed) {
-            Rng rng(seed);
-            check_every_card_placed_once(rules, deal(rules, rng));
-        }
+    for (std::uint64_t seed = 0; seed < 1000; ++seed) {
+        Rng rng(seed);
+        check_every_card_placed_once(deal(rng));
     }
 }
 
@@ -80,25 +68,23 @@ TEST_CASE("four nines dealt to one player call for a redeal") {
          {9, Card(Suit::Hearts, Rank::Nine)},
          {10, Card(Suit::Diamonds, Rank::Nine)}}
     );
-    Deal deal = split_deck(THREE_PLAYER, deck);
+    Deal deal = split_deck(deck);
     REQUIRE((deal.hands[1] & nines()) == nines());
-    CHECK(four_nines_in_a_hand(THREE_PLAYER, deal));
+    CHECK(four_nines_in_a_hand(deal));
 }
 
-TEST_CASE("four nines in the last seat's hand call for a redeal in either mode") {
-    for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
-        int last = rules.players - 1;
-        int first_card = last * rules.deal_size;
-        Deck deck = deck_with(
-            {{first_card, Card(Suit::Clubs, Rank::Nine)},
-             {first_card + 1, Card(Suit::Spades, Rank::Nine)},
-             {first_card + 2, Card(Suit::Hearts, Rank::Nine)},
-             {first_card + 3, Card(Suit::Diamonds, Rank::Nine)}}
-        );
-        Deal deal = split_deck(rules, deck);
-        REQUIRE((deal.hands[last] & nines()) == nines());
-        CHECK(four_nines_in_a_hand(rules, deal));
-    }
+TEST_CASE("four nines in the last seat's hand call for a redeal") {
+    int last = PLAYERS - 1;
+    int first_card = last * DEAL_SIZE;
+    Deck deck = deck_with(
+        {{first_card, Card(Suit::Clubs, Rank::Nine)},
+         {first_card + 1, Card(Suit::Spades, Rank::Nine)},
+         {first_card + 2, Card(Suit::Hearts, Rank::Nine)},
+         {first_card + 3, Card(Suit::Diamonds, Rank::Nine)}}
+    );
+    Deal deal = split_deck(deck);
+    REQUIRE((deal.hands[last] & nines()) == nines());
+    CHECK(four_nines_in_a_hand(deal));
 }
 
 TEST_CASE("three nines in a hand and the fourth in the kupka do not call for a redeal") {
@@ -108,27 +94,25 @@ TEST_CASE("three nines in a hand and the fourth in the kupka do not call for a r
          {2, Card(Suit::Hearts, Rank::Nine)},
          {23, Card(Suit::Diamonds, Rank::Nine)}}
     );
-    Deal deal = split_deck(THREE_PLAYER, deck);
+    Deal deal = split_deck(deck);
     REQUIRE((deal.hands[0] & nines()).size() == 3);
     REQUIRE(deal.kupka.contains(Card(Suit::Diamonds, Rank::Nine)));
-    CHECK(!four_nines_in_a_hand(THREE_PLAYER, deal));
+    CHECK(!four_nines_in_a_hand(deal));
 }
 
 TEST_CASE("the deal repeats until no hand holds four nines") {
-    for (const Rules& rules : {THREE_PLAYER, FOUR_PLAYER_PAIRS}) {
-        int redealt = 0;
-        for (std::uint64_t seed = 0; seed < 10000; ++seed) {
-            Rng rng(seed);
-            Deal deal = tysiac::deal(rules, rng);
-            CHECK(!four_nines_in_a_hand(rules, deal));
-            if (deal.redeals > 0) {
-                ++redealt;
-                Rng replay(seed);
-                Deck first = ordered_deck();
-                shuffle(first, replay);
-                CHECK(four_nines_in_a_hand(rules, split_deck(rules, first)));
-            }
+    int redealt = 0;
+    for (std::uint64_t seed = 0; seed < 10000; ++seed) {
+        Rng rng(seed);
+        Deal deal = tysiac::deal(rng);
+        CHECK(!four_nines_in_a_hand(deal));
+        if (deal.redeals > 0) {
+            ++redealt;
+            Rng replay(seed);
+            Deck first = ordered_deck();
+            shuffle(first, replay);
+            CHECK(four_nines_in_a_hand(split_deck(first)));
         }
-        CHECK(redealt > 0);
     }
+    CHECK(redealt > 0);
 }

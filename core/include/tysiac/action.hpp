@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "tysiac/card.hpp"
+#include "tysiac/rules.hpp"
 
 namespace tysiac {
 
@@ -25,12 +26,6 @@ namespace tysiac {
 ///
 
 using Action = int;
-
-inline constexpr int OPENING_BID = 100;
-inline constexpr int MAX_BID = 400;
-inline constexpr int BID_STEP = 10;
-/// Three-player bids and raises above this need a king and queen of one suit in hand
-inline constexpr int BID_CAP = 120;
 
 inline constexpr int BID_VALUES = (MAX_BID - OPENING_BID) / BID_STEP;
 

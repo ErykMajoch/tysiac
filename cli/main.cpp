@@ -68,13 +68,6 @@ std::string capitalised(std::string text) {
     return text;
 }
 
-std::string side_name(const Rules& rules, int side, int viewer) {
-    if (sides(rules) == rules.players) {
-        return name(side, viewer);
-    }
-    return std::format("{} and {}", name(side, viewer), name(side + 2, viewer));
-}
-
 std::string action_text(const HandState& hand, Action action, int viewer) {
     switch (hand.stage) {
     case Stage::Redeal:
@@ -104,18 +97,11 @@ std::string action_text(const HandState& hand, Action action, int viewer) {
 }
 
 void show_scores(const HandState& hand, int viewer) {
-    auto score = [&](int side) {
-        return std::format("{} on {}", side_name(hand.rules, side, viewer), hand.context.scores[side]);
-    };
-    std::println("Scores: {}", joined(std::views::iota(0, sides(hand.rules)) | std::views::transform(score)));
-    if (hand.rules.bombki_per_player > 0) {
-        auto bombki = [&](int seat) {
-            return std::format("{} {}", name(seat, viewer), hand.context.bombki_left[seat]);
-        };
-        std::println(
-            "Bombki left: {}", joined(std::views::iota(0, hand.rules.players) | std::views::transform(bombki))
-        );
-    }
+    auto seats = std::views::iota(0, PLAYERS);
+    auto score = [&](int seat) { return std::format("{} on {}", name(seat, viewer), hand.context.scores[seat]); };
+    auto bombki = [&](int seat) { return std::format("{} {}", name(seat, viewer), hand.context.bombki_left[seat]); };
+    std::println("Scores: {}", joined(seats | std::views::transform(score)));
+    std::println("Bombki left: {}", joined(seats | std::views::transform(bombki)));
 }
 
 void show_deal(const HandState& hand, int viewer) {
@@ -123,7 +109,7 @@ void show_deal(const HandState& hand, int viewer) {
         std::println("Your cards: {}", cards_text(hand.hands[viewer]));
         return;
     }
-    for (int seat = 0; seat < hand.rules.players; ++seat) {
+    for (int seat = 0; seat < PLAYERS; ++seat) {
         std::println("{}: {}", capitalised(name(seat, viewer)), cards_text(hand.hands[seat]));
     }
     std::println("Kupka: {}", cards_text(hand.kupka));
@@ -146,7 +132,6 @@ void show_hand_start(const HandState& hand, int number, int viewer) {
 
 // What the action changed beyond the action itself
 void show_consequences(const HandState& before, const HandState& after, Action action, int viewer) {
-    const Rules& rules = before.rules;
     if (before.stage == Stage::Redeal && action == NO_REDEAL) {
         show_opening(after, viewer);
     }
@@ -159,24 +144,20 @@ void show_consequences(const HandState& before, const HandState& after, Action a
     if (before.stage != Stage::Play) {
         return;
     }
-    for (int side = 0; side < sides(rules); ++side) {
-        int gained = after.meldunki[side] - before.meldunki[side];
-        if (gained > 0) {
-            std::string_view kind = action >= FIRST_MELDUNEK ? "Meldunek" : "Siadanie";
-            std::string to = side_name(rules, side, viewer);
-            std::println("{}: {} to {}. Trumf is now {}.", kind, gained, to, suit_name(*after.trumf));
-        }
+    if (action >= FIRST_MELDUNEK) {
+        Suit suit = meldunek_suit(action);
+        std::string to = name(current_player(before), viewer);
+        std::println("Meldunek: {} to {}. Trumf is now {}.", meldunek_value(suit), to, suit_name(suit));
     }
-    if (before.sztych.size == rules.players - 1) {
+    if (before.sztych.size == PLAYERS - 1) {
         std::println("Sztych to {}.", name(after.sztych.leader, viewer));
     }
 }
 
 void show_result(const HandState& hand, int viewer) {
-    const Rules& rules = hand.rules;
     HandResult result = hand_result(hand);
-    int declarer = side_of(rules, hand.declarer);
-    std::string who = capitalised(name(hand.declarer, viewer));
+    int declarer = hand.declarer;
+    std::string who = capitalised(name(declarer, viewer));
     if (hand.bombka) {
         std::println("\n{} declared a bombka.", who);
     } else {
@@ -184,15 +165,13 @@ void show_result(const HandState& hand, int viewer) {
         std::string_view outcome = result.made ? "made it" : "failed";
         std::println("\n{} played for {}, took {} and {}.", who, hand.contract, total, outcome);
     }
-    for (int side = 0; side < sides(rules); ++side) {
+    for (int seat = 0; seat < PLAYERS; ++seat) {
         std::string taken;
         if (!hand.bombka) {
-            taken = std::format("{} in cards, {} in meldunki, ", result.card_points[side], result.meldunki[side]);
+            taken = std::format("{} in cards, {} in meldunki, ", result.card_points[seat], result.meldunki[seat]);
         }
-        int score = hand.context.scores[side] + result.change[side];
-        std::println(
-            "  {}: {}{:+}, now {}", capitalised(side_name(rules, side, viewer)), taken, result.change[side], score
-        );
+        int score = hand.context.scores[seat] + result.change[seat];
+        std::println("  {}: {}{:+}, now {}", capitalised(name(seat, viewer)), taken, result.change[seat], score);
     }
 }
 
@@ -208,7 +187,7 @@ void show_table(const HandState& hand) {
     }
     if (hand.stage == Stage::Play && hand.sztych.size > 0) {
         auto played = [&](int i) {
-            int seat = (hand.sztych.leader + i) % hand.rules.players;
+            int seat = (hand.sztych.leader + i) % PLAYERS;
             return std::format("{} {}", name(seat, HUMAN), card_name(hand.sztych.cards[i]));
         };
         std::println("Sztych: {}", joined(std::views::iota(0, hand.sztych.size) | std::views::transform(played)));
@@ -285,14 +264,14 @@ template <class Choose> void run(GameState game, int viewer, Choose choose) {
             show_opening(game.hand, viewer);
         }
     }
-    int side = *winner(game);
-    std::println("\n{} won with {}.", capitalised(side_name(game.hand.rules, side, viewer)), game.context.scores[side]);
+    int seat = *winner(game);
+    std::println("\n{} won with {}.", capitalised(name(seat, viewer)), game.context.scores[seat]);
 }
 
 int play(std::uint64_t seed) {
     std::println("Seed {}. You are player 0, against two random players.", seed);
     Rng bots(seed, 1);
-    run(start_game(THREE_PLAYER, Rng(seed)), HUMAN, [&](const GameState& game) -> std::optional<Action> {
+    run(start_game(Rng(seed)), HUMAN, [&](const GameState& game) -> std::optional<Action> {
         if (current_player(game) == HUMAN) {
             return ask(game);
         }
@@ -318,7 +297,7 @@ int replay_file(const std::string& path) {
     std::println("Seed {}.", record.seed);
     std::size_t next = 0;
     bool broken = false;
-    run(start_game(record.rules, Rng(record.seed)), EVERYONE, [&](const GameState& game) -> std::optional<Action> {
+    run(start_game(Rng(record.seed)), EVERYONE, [&](const GameState& game) -> std::optional<Action> {
         if (next == record.actions.size()) {
             std::println("\nThe record ends here, before the game is won.");
             return std::nullopt;

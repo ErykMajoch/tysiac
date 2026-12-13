@@ -2,12 +2,10 @@
 
 namespace tysiac {
 
-GameState start_game(const Rules& rules, Rng rng) {
+GameState start_game(Rng rng) {
     HandContext context;
-    for (int seat = 0; seat < rules.players; ++seat) {
-        context.bombki_left[seat] = rules.bombki_per_player;
-    }
-    return GameState{.context = context, .hand = start_hand(rules, context, rng)};
+    context.bombki_left.fill(BOMBKI_PER_PLAYER);
+    return GameState{.context = context, .hand = start_hand(context, rng)};
 }
 
 int current_player(const GameState& game) { return current_player(game.hand); }
@@ -19,25 +17,24 @@ void apply(GameState& game, Action action) {
     if (game.hand.stage != Stage::Finished) {
         return;
     }
-    const Rules& rules = game.hand.rules;
     HandResult result = hand_result(game.hand);
-    for (int side = 0; side < sides(rules); ++side) {
-        game.context.scores[side] += result.change[side];
+    for (int seat = 0; seat < PLAYERS; ++seat) {
+        game.context.scores[seat] += result.change[seat];
     }
     if (game.hand.bombka) {
         --game.context.bombki_left[game.hand.declarer];
     }
-    game.context.dealer = (game.context.dealer + 1) % rules.players;
+    game.context.dealer = (game.context.dealer + 1) % PLAYERS;
     ++game.hands_played;
     if (!winner(game)) {
-        game.hand = start_hand(rules, game.context, game.hand.rng);
+        game.hand = start_hand(game.context, game.hand.rng);
     }
 }
 
 std::optional<int> winner(const GameState& game) {
-    for (int side = 0; side < sides(game.hand.rules); ++side) {
-        if (game.context.scores[side] >= WINNING_SCORE) {
-            return side;
+    for (int seat = 0; seat < PLAYERS; ++seat) {
+        if (game.context.scores[seat] >= WINNING_SCORE) {
+            return seat;
         }
     }
     return std::nullopt;

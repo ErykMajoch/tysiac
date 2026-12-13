@@ -17,7 +17,7 @@ inline Action cautious_action(const GameState& game, Rng& chooser) {
         }
         return PAS;
     case Stage::Raise:
-        if (game.context.scores[side_of(hand.rules, hand.declarer)] == LOCK_SCORE && hand.contract < 120) {
+        if (game.context.scores[hand.declarer] == LOCK_SCORE && hand.contract < 120) {
             return raise_action(120);
         }
         if (chooser.below(4) == 0 && next <= MAX_BID && legal.contains(raise_action(next))) {

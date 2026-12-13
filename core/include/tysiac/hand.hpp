@@ -14,61 +14,51 @@ namespace tysiac {
 
 enum class Stage : std::uint8_t { Redeal, Licytacja, Bombka, Give, Raise, Play, Finished };
 
-/// No score may sit above this and below the winning score
-inline constexpr int LOCK_SCORE = 880;
-inline constexpr int WINNING_SCORE = 1000;
-
 /// What a hand needs from the game around it
 struct HandContext {
     int dealer = 0;
-    std::array<int, MAX_PLAYERS> bombki_left{};
-    std::array<int, MAX_PLAYERS> scores{};
+    std::array<int, PLAYERS> bombki_left{};
+    std::array<int, PLAYERS> scores{};
 };
 
 /// Cards in the order played, the first from the leader
 struct Sztych {
     int leader = 0;
     int size = 0;
-    std::array<Card, MAX_PLAYERS> cards{};
+    std::array<Card, PLAYERS> cards{};
 };
 
 /// Seats run clockwise so the dealer's left is the next seat up
 struct HandState {
-    Rules rules;
     HandContext context;
     Rng rng;
     Stage stage = Stage::Redeal;
     int to_act = 0;
-    std::array<CardSet, MAX_PLAYERS> hands{};
+    std::array<CardSet, PLAYERS> hands{};
     CardSet kupka{};
-    std::array<CardSet, MAX_PLAYERS> received{};
+    std::array<CardSet, PLAYERS> received{};
     int contract = OPENING_BID;
     int declarer = 0;
-    std::array<bool, MAX_PLAYERS> passed{};
+    std::array<bool, PLAYERS> passed{};
     bool bombka = false;
     std::optional<Suit> trumf{};
     Sztych sztych{};
-    std::array<CardSet, MAX_PLAYERS> won{};
-    std::array<int, MAX_PLAYERS> sztychy{};
-    std::array<int, MAX_PLAYERS> meldunki{};
+    std::array<CardSet, PLAYERS> won{};
+    std::array<int, PLAYERS> sztychy{};
+    std::array<int, PLAYERS> meldunki{};
 };
 
 struct HandResult {
-    std::array<int, MAX_PLAYERS> card_points{};
-    std::array<int, MAX_PLAYERS> meldunki{};
+    std::array<int, PLAYERS> card_points{};
+    std::array<int, PLAYERS> meldunki{};
     bool made = false; // False after a bombka
-    std::array<int, MAX_PLAYERS> change{};
+    std::array<int, PLAYERS> change{};
 };
 
-/// Each player is a side in three-player, partners sit opposite in four-player
-int side_of(const Rules& rules, int seat);
-
-int sides(const Rules& rules);
-
 /// Deals with rng which the hand keeps for any redeal
-HandState start_hand(const Rules& rules, const HandContext& context, Rng rng);
+HandState start_hand(const HandContext& context, Rng rng);
 
-HandState start_hand(const Rules& rules, const HandContext& context, const Deal& dealt, Rng rng);
+HandState start_hand(const HandContext& context, const Deal& dealt, Rng rng);
 
 int current_player(const HandState& state);
 

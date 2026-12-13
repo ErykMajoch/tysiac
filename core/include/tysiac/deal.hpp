@@ -12,7 +12,7 @@ using Deck = std::array<Card, DECK_SIZE>;
 
 struct Deal {
     /// Indexed by seat
-    std::array<CardSet, MAX_PLAYERS> hands;
+    std::array<CardSet, PLAYERS> hands;
     CardSet kupka;
     int redeals = 0;
 };
@@ -23,12 +23,12 @@ Deck ordered_deck();
 /// Fisher-Yates
 void shuffle(Deck& deck, Rng& rng);
 
-/// Seat 0 takes the first cards of the deck, then seat 1 and so on
-Deal split_deck(const Rules& rules, const Deck& deck);
+/// Seat 0 takes the first cards of the deck
+Deal split_deck(const Deck& deck);
 
-bool four_nines_in_a_hand(const Rules& rules, const Deal& deal);
+bool four_nines_in_a_hand(const Deal& deal);
 
 /// Shuffles and splits until no hand holds all four nines
-Deal deal(const Rules& rules, Rng& rng);
+Deal deal(Rng& rng);
 
 } // namespace tysiac

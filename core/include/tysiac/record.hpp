@@ -7,13 +7,11 @@
 
 #include "tysiac/action.hpp"
 #include "tysiac/game.hpp"
-#include "tysiac/rules.hpp"
 
 namespace tysiac {
 
 /// Enough to play a game again anywhere
 struct GameRecord {
-    Rules rules;
     std::uint64_t seed = 0;
     std::vector<Action> actions{};
 };

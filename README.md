@@ -37,7 +37,7 @@ cmake -P cmake/check_format.cmake
 build/windows/Release/tysiac-cli 42
 
 # Print a saved game with every hand open
-build/windows/Release/tysiac-cli replay tests/records/three_player_32.json
+build/windows/Release/tysiac-cli replay tests/records/game_32.json
 ```
 
 On Linux the programs are in `build/linux/Release`.
@@ -45,11 +45,11 @@ On Linux the programs are in `build/linux/Release`.
 ## Checking the engine
 
 ```sh
-# Plays random games and hands in both rule sets and checks that cards
+# Plays random games and hands and checks that cards
 build/windows/Release/tysiac-fuzz 1000000
 
 # Random-play hands per second
 build/windows/Release/tysiac-bench
 ```
 
-`ctest` runs `tysiac-fuzz` on 1000 games and 1000 hands per rule set.
+`ctest` runs `tysiac-fuzz` on 1000 games and 1000 hands.

@@ -10,7 +10,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "play.hpp"
 
@@ -31,7 +30,7 @@ bool every_card_in_one_place(const HandState& hand) {
         seen = seen | cards;
         count += cards.size();
     };
-    for (CardSet cards : std::span(hand.hands).first(hand.rules.players)) {
+    for (CardSet cards : hand.hands) {
         add(cards);
     }
     for (CardSet won : hand.won) {
@@ -53,7 +52,7 @@ Problem check_finished_hand(const HandState& hand) {
         return std::nullopt;
     }
     int sztychy = std::ranges::fold_left(hand.sztychy, 0, std::plus{});
-    if (sztychy != DECK_SIZE / hand.rules.players) {
+    if (sztychy != DECK_SIZE / PLAYERS) {
         return std::format("the hand ended after {} sztychy", sztychy);
     }
     int card_points = std::ranges::fold_left(hand_result(hand).card_points, 0, std::plus{});
@@ -63,7 +62,7 @@ Problem check_finished_hand(const HandState& hand) {
     return std::nullopt;
 }
 
-Problem check_scores(const std::array<int, MAX_PLAYERS>& scores) {
+Problem check_scores(const std::array<int, PLAYERS>& scores) {
     auto locked_out =
         std::ranges::find_if(scores, [](int score) { return score > LOCK_SCORE && score < WINNING_SCORE; });
     if (locked_out != scores.end()) {
@@ -72,10 +71,10 @@ Problem check_scores(const std::array<int, MAX_PLAYERS>& scores) {
     return std::nullopt;
 }
 
-Problem check_game(const Rules& rules, std::uint64_t seed, long long& hands) {
-    GameState game = start_game(rules, Rng(seed));
+Problem check_game(std::uint64_t seed, long long& hands) {
+    GameState game = start_game(Rng(seed));
     Rng chooser(seed, 1);
-    std::array<int, MAX_PLAYERS> bombki{};
+    std::array<int, PLAYERS> bombki{};
     while (!winner(game)) {
         if (game.hands_played >= HAND_LIMIT) {
             return "the game did not end";
@@ -98,7 +97,7 @@ Problem check_game(const Rules& rules, std::uint64_t seed, long long& hands) {
             if (auto problem = check_finished_hand(hand)) {
                 return problem;
             }
-            if (hand.bombka && ++bombki[hand.declarer] > rules.bombki_per_player) {
+            if (hand.bombka && ++bombki[hand.declarer] > BOMBKI_PER_PLAYER) {
                 return std::format("player {} declared too many bombki", hand.declarer);
             }
         }
@@ -108,23 +107,23 @@ Problem check_game(const Rules& rules, std::uint64_t seed, long long& hands) {
     }
     auto winners = std::ranges::count_if(game.context.scores, [](int score) { return score >= WINNING_SCORE; });
     if (winners != 1) {
-        return std::format("{} sides on 1000 or more", winners);
+        return std::format("{} players on 1000 or more", winners);
     }
     return std::nullopt;
 }
 
 // Uniform random choices from a random game context, which reach the high bids and big losses that whole games played
 // with cautious_action rarely do
-Problem check_random_hand(const Rules& rules, std::uint64_t seed) {
+Problem check_random_hand(std::uint64_t seed) {
     constexpr std::array SCORES{-500, 0, 300, 760, 840, 870, 880};
     Rng rng(seed, 2);
     HandContext context;
-    context.dealer = rng.below(rules.players);
-    for (int seat = 0; seat < rules.players; ++seat) {
-        context.bombki_left[seat] = rng.below(rules.bombki_per_player + 1);
+    context.dealer = rng.below(PLAYERS);
+    for (int seat = 0; seat < PLAYERS; ++seat) {
+        context.bombki_left[seat] = rng.below(BOMBKI_PER_PLAYER + 1);
         context.scores[seat] = SCORES[rng.below(SCORES.size())];
     }
-    HandState hand = start_hand(rules, context, Rng(seed, 3));
+    HandState hand = start_hand(context, Rng(seed, 3));
     while (hand.stage != Stage::Finished) {
         ActionSet legal = legal_actions(hand);
         if (legal.empty()) {
@@ -142,12 +141,12 @@ Problem check_random_hand(const Rules& rules, std::uint64_t seed) {
         return problem;
     }
     HandResult result = hand_result(hand);
-    std::array<int, MAX_PLAYERS> scores = context.scores;
-    for (int side = 0; side < sides(rules); ++side) {
-        scores[side] += result.change[side];
-        bool declaring = side == side_of(rules, hand.declarer);
-        if (scores[side] >= WINNING_SCORE && !(declaring && result.made)) {
-            return "a side reached 1000 without making a contract";
+    std::array<int, PLAYERS> scores = context.scores;
+    for (int seat = 0; seat < PLAYERS; ++seat) {
+        scores[seat] += result.change[seat];
+        bool declaring = seat == hand.declarer;
+        if (scores[seat] >= WINNING_SCORE && !(declaring && result.made)) {
+            return "a player reached 1000 without making a contract";
         }
     }
     return check_scores(scores);
@@ -167,27 +166,23 @@ std::optional<long long> positive(std::string_view text) {
 int main(int argc, char** argv) {
     std::optional<long long> games = argc == 2 ? positive(argv[1]) : std::nullopt;
     if (!games) {
-        std::println(stderr, "Usage: tysiac-fuzz <games per rule set>");
+        std::println(stderr, "Usage: tysiac-fuzz <games>");
         return 2;
     }
-    for (auto [name, rules] : {std::pair{"three-player", THREE_PLAYER}, std::pair{"four-player", FOUR_PLAYER_PAIRS}}) {
-        auto start = std::chrono::steady_clock::now();
-        long long hands = 0;
-        for (long long seed = 0; seed < *games; ++seed) {
-            if (auto problem = check_game(rules, seed, hands)) {
-                std::println(stderr, "{}, seed {}: {}", name, seed, *problem);
-                return 1;
-            }
+    auto start = std::chrono::steady_clock::now();
+    long long hands = 0;
+    for (long long seed = 0; seed < *games; ++seed) {
+        if (auto problem = check_game(seed, hands)) {
+            std::println(stderr, "Seed {}: {}", seed, *problem);
+            return 1;
         }
-        for (long long seed = 0; seed < *games; ++seed) {
-            if (auto problem = check_random_hand(rules, seed)) {
-                std::println(stderr, "{}, random hand {}: {}", name, seed, *problem);
-                return 1;
-            }
-        }
-        std::chrono::duration<double> taken = std::chrono::steady_clock::now() - start;
-        std::println(
-            "{}: {} games, {} hands in them, {} random hands, {:.1f} s", name, *games, hands, *games, taken.count()
-        );
     }
+    for (long long seed = 0; seed < *games; ++seed) {
+        if (auto problem = check_random_hand(seed)) {
+            std::println(stderr, "Random hand {}: {}", seed, *problem);
+            return 1;
+        }
+    }
+    std::chrono::duration<double> taken = std::chrono::steady_clock::now() - start;
+    std::println("{} games, {} hands in them, {} random hands, {:.1f} s", *games, hands, *games, taken.count());
 }
